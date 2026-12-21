@@ -7,6 +7,11 @@ follow the `v*` tags. Earlier versions are described in the generated notes of t
 
 ## [Unreleased]
 
+### Fork agent-spot
+
+- The release publishes only to the private agent-spot registry (`https://nuget.pkg.github.com/agent-spot/index.json`),
+  from tags `v*-agentspot.N`; nothing goes to nuget.org, and no package is attached to the public GitHub Release.
+
 ### Added
 
 - **Images and PDFs the model reads itself: `Message.Parts`.** `Compendium.Abstractions.AI` gains `ContentPart`
