@@ -49,7 +49,7 @@ public class OpenAIImageRegistrationTests
                 ["OpenAIImages:DefaultResolution"] = "High",
                 ["OpenAIImages:Quality"] = "low",
                 ["OpenAIImages:OutputFormat"] = "webp",
-                ["OpenAIImages:MaxCount"] = "4",
+                ["OpenAIImages:MaxImagesPerRequest"] = "4",
                 ["OpenAIImages:TimeoutSeconds"] = "60",
             })
             .Build();
@@ -68,7 +68,7 @@ public class OpenAIImageRegistrationTests
             DefaultResolution = ImageResolution.High,
             Quality = "low",
             OutputFormat = "webp",
-            MaxCount = 4,
+            MaxImagesPerRequest = 4,
             TimeoutSeconds = 60,
         });
         sp.GetService<IImageGenerator>().Should().NotBeNull();
@@ -131,6 +131,58 @@ public class OpenAIImageRegistrationTests
 
         result.Error.Code.Should().Be("AI.ImageGenerationFailed");
         handler.Requests.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task AddCompendiumOpenAIImages_FollowsNoRedirect()
+    {
+        // A real listener: the redirect is followed, or not, by the primary handler of the registration.
+        using var listener = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var origin = $"http://127.0.0.1:{((IPEndPoint)listener.LocalEndpoint).Port}";
+        var connections = 0;
+        var server = Task.Run(async () =>
+        {
+            try
+            {
+                while (true)
+                {
+                    using var client = await listener.AcceptTcpClientAsync();
+                    connections++;
+                    var stream = client.GetStream();
+                    var received = string.Empty;
+                    var buffer = new byte[8192];
+                    while (!received.Contains("\"output_format\":\"png\"}", StringComparison.Ordinal))
+                    {
+                        received += Encoding.UTF8.GetString(buffer, 0, await stream.ReadAsync(buffer));
+                    }
+
+                    await stream.WriteAsync(Encoding.ASCII.GetBytes(
+                        $"HTTP/1.1 307 Temporary Redirect\r\nLocation: {origin}/elsewhere\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"));
+                }
+            }
+            catch (Exception ex) when (ex is System.Net.Sockets.SocketException or ObjectDisposedException or OperationCanceledException)
+            {
+                // The listener stopped.
+            }
+        });
+        var services = Services();
+        services.AddCompendiumOpenAIImages(o =>
+        {
+            o.ApiKey = "k";
+            o.BaseUrl = origin;
+            o.TimeoutSeconds = 10;
+        });
+        await using var sp = services.BuildServiceProvider();
+
+        var result = await sp.GetRequiredService<IImageGenerator>().GenerateAsync(
+            new ImageGenerationRequest { Prompt = "a mug" },
+            CancellationToken.None);
+        listener.Stop();
+        await server;
+
+        result.Error.Message.Should().Contain("307");
+        connections.Should().Be(1);
     }
 
     [Fact]

@@ -29,8 +29,8 @@ public sealed record ImageGenerationRequest
     public int Count { get; init; } = 1;
 
     /// <summary>
-    /// Gets the shape of the images as <c>width:height</c>, such as <c>1:1</c>, <c>4:5</c> or <c>16:9</c>; the provider's
-    /// choice when unset.
+    /// Gets the shape of the images as <c>width:height</c>, such as <c>1:1</c>, <c>4:5</c> or <c>16:9</c>; when unset,
+    /// the provider's choice, or a square where the provider takes no resolution without a shape.
     /// </summary>
     public string? AspectRatio { get; init; }
 

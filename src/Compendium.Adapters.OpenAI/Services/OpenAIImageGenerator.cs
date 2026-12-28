@@ -19,7 +19,7 @@ namespace Compendium.Adapters.OpenAI.Services;
 /// <para>
 /// A reference goes as a base64 data URL, or as its address when it has no bytes: OpenAI fetches it. The size sent is
 /// described in <see cref="OpenAIImageSize"/>. What OpenAI would refuse is refused before any request: an empty prompt or one
-/// over 32,000 characters, a count outside 1 to <see cref="OpenAIImageOptions.MaxCount"/>, more than 16 references, one over
+/// over 32,000 characters, a count outside 1 to <see cref="OpenAIImageOptions.MaxImagesPerRequest"/>, more than 16 references, one over
 /// 20,971,520 characters once a data URL (about 15.7 MB), a malformed or unsupported ratio are <c>AI.InvalidRequest</c>; a
 /// reference that is not PNG, JPEG or WebP is <c>AI.UnsupportedContent</c>.
 /// </para>
@@ -118,9 +118,9 @@ internal sealed class OpenAIImageGenerator : IImageGenerator
             return AIErrors.InvalidRequest($"The prompt is longer than the {MaxPromptCharacters} characters OpenAI takes.");
         }
 
-        if (request.Count < 1 || request.Count > _options.MaxCount)
+        if (request.Count < 1 || request.Count > _options.MaxImagesPerRequest)
         {
-            return AIErrors.InvalidRequest($"The number of images must be between 1 and {_options.MaxCount}, not {request.Count}.");
+            return AIErrors.InvalidRequest($"The number of images must be between 1 and {_options.MaxImagesPerRequest}, not {request.Count}.");
         }
 
         if (references.Count > MaxReferences)

@@ -15,19 +15,19 @@ repository, so a change to the abstraction and its adapters ships as **one atomi
 
 | Package | Description |
 |---|---|
-| `Compendium.Abstractions.AI` | Provider-agnostic AI/LLM abstractions: `IAIProvider`, `IPromptRegistry`, `IContextBuilder`, `IReranker`, agent primitives. |
+| `Compendium.Abstractions.AI` | Provider-agnostic AI/LLM abstractions: `IAIProvider`, `IPromptRegistry`, `IContextBuilder`, `IReranker`, `IImageGenerator`, agent primitives. |
 | `Compendium.Adapters.Anthropic` | Anthropic Messages API (Claude family) — streaming SSE, error mapping, prompt caching. |
 | `Compendium.Adapters.AzureOpenAI` | Azure OpenAI Service — Entra ID / DefaultAzureCredential and API-key auth. |
 | `Compendium.Adapters.Bedrock` | AWS Bedrock via the unified Converse API — Claude, Llama, Mistral, Nova, Titan, Cohere Embed. |
 | `Compendium.Adapters.Cohere` | Cohere's Rerank API (`/v2/rerank`) — an `IReranker`, batched and bounded in flight. |
 | `Compendium.Adapters.DeepSeek` | DeepSeek direct API (OpenAI-compatible) — chat + reasoning models. |
-| `Compendium.Adapters.Gemini` | Google Gemini REST API — chat, streaming, tools, embeddings. |
+| `Compendium.Adapters.Gemini` | Google Gemini REST API — chat, streaming, tools, embeddings; an `IImageGenerator` over the Nano Banana models. |
 | `Compendium.Adapters.HuggingFace` | Hugging Face Inference Endpoints + Serverless Inference API; an `IReranker` over Text Embeddings Inference's `/rerank`. |
 | `Compendium.Adapters.LiteLLM` | Self-hostable LiteLLM gateway — 100+ providers behind one endpoint. |
 | `Compendium.Adapters.Mercury` | Inception Labs Mercury diffusion LLMs (OpenAI-compatible API). |
 | `Compendium.Adapters.Mistral` | Mistral "la Plateforme" — EU-hosted chat, streaming, embeddings. |
 | `Compendium.Adapters.Ollama` | Local-LLM inference via the Ollama HTTP API. |
-| `Compendium.Adapters.OpenAI` | OpenAI direct API — chat, streaming, embeddings, tools. |
+| `Compendium.Adapters.OpenAI` | OpenAI direct API — chat, streaming, embeddings, tools; an `IImageGenerator` over the GPT Image models. |
 | `Compendium.Adapters.OpenRouter` | OpenRouter — unified access to 100+ hosted models. |
 | `Compendium.Adapters.ZeroEntropy` | ZeroEntropy's rerank API (`/v1/models/rerank`, zerank models) — an `IReranker`, batched by count and by request bytes. |
 | `Compendium.Adapters.ZAi` | Z.ai direct API (OpenAI-compatible) — the GLM models: reasoning, streaming, native tools. |

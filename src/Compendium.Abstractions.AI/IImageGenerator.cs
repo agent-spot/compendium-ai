@@ -25,9 +25,9 @@ public interface IImageGenerator
     /// <param name="request">What to draw, the reference images, and the shape of the images.</param>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>
-    /// A result containing at least one image and what the generation used, or an error. There may be fewer images than
-    /// <see cref="ImageGenerationRequest.Count"/> when the provider made only some of them: those made are billed, so they
-    /// are returned rather than lost. A value the provider does not support is <see cref="AIErrors.InvalidRequest"/> or
+    /// A result containing at least one image and what the generation used, or an error. Their number may differ
+    /// from <see cref="ImageGenerationRequest.Count"/>: fewer when the provider made only some of them, more when a model
+    /// makes several at once. Those made are billed, so they are all returned rather than lost. A value the provider does not support is <see cref="AIErrors.InvalidRequest"/> or
     /// <see cref="AIErrors.UnsupportedContent"/> before any call, never replaced silently.
     /// </returns>
     Task<Result<GeneratedImages>> GenerateAsync(ImageGenerationRequest request, CancellationToken ct);

@@ -14,6 +14,18 @@ follow the `v*` tags. Earlier versions are described in the generated notes of t
 
 ### Added
 
+- **Images from a text and reference images: `IImageGenerator`.** `Compendium.Abstractions.AI` gains
+  `IImageGenerator.GenerateAsync(ImageGenerationRequest)` (`Prompt`, `References` as `ImagePart`, `Count`, `AspectRatio`
+  as `width:height`, `Resolution` `Standard` / `High` / `UltraHigh`, `Model`), its answer `GeneratedImages` (the bytes
+  exactly as the provider sent them, so that their provenance data stays, the media type, the model, and
+  `ImageGenerationUsage` with the image part of the tokens, `null` when the provider does not say) and the error
+  `AI.ImageGenerationFailed`. Two adapters, each registered apart from the `IAIProvider`, with its own options validated
+  on start: `AddCompendiumGeminiImages` (section `GeminiImages`, `gemini-nano-banana-3`, Interactions API with
+  `store: false`, up to 14 references) and `AddCompendiumOpenAIImages` (section `OpenAIImages`, `gpt-image-2.6-sunburst`,
+  `/images/generations`, or `/images/edits` with up to 16 references). A generation is billed: neither adapter sends one
+  again, follows a redirect, or keeps a resilience handler the application gives to all its clients. The prompt, the
+  images, the key and the provider's own message appear in no log and no error. Written from the providers'
+  documentation; not yet run against the live APIs.
 - **Images and PDFs the model reads itself: `Message.Parts`.** `Compendium.Abstractions.AI` gains `ContentPart`
   (`TextPart`, `ImagePart(MediaType, Bytes?, Url?)`, `DocumentPart(MediaType, Bytes)`, JSON with a `type`
   discriminator), `Message.Parts` (read on a user message, after `Content`; `null` by default and left out of JSON),

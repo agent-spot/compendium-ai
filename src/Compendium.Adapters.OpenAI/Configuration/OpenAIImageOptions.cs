@@ -30,7 +30,7 @@ public sealed class OpenAIImageOptions
     public const string FlareModel = "gpt-image-2.6-flare";
 
     /// <summary>The most images OpenAI makes in one request (<c>n</c>).</summary>
-    public const int MaxCountPerRequest = 10;
+    public const int MaxImagesPerCall = 10;
 
     // The longest timeout HttpClient takes.
     private const int MaxTimeoutSeconds = int.MaxValue / 1000;
@@ -76,10 +76,10 @@ public sealed class OpenAIImageOptions
     public string OutputFormat { get; set; } = "png";
 
     /// <summary>
-    /// The most images one call may ask for, at most <see cref="MaxCountPerRequest"/>; a call asking for more fails before any
-    /// request. Default <see cref="MaxCountPerRequest"/>.
+    /// The most images one call may ask for, at most <see cref="MaxImagesPerCall"/>; a call asking for more fails before any
+    /// request. Default <see cref="MaxImagesPerCall"/>.
     /// </summary>
-    public int MaxCount { get; set; } = MaxCountPerRequest;
+    public int MaxImagesPerRequest { get; set; } = MaxImagesPerCall;
 
     /// <summary>
     /// The time one request may take, in seconds; past it, the call ends with <c>AI.Timeout</c> and is not sent again: OpenAI
@@ -126,9 +126,9 @@ public sealed class OpenAIImageOptions
             return $"OutputFormat must be one of {string.Join(", ", OutputFormats)}, not '{OutputFormat}'";
         }
 
-        if (MaxCount is < 1 or > MaxCountPerRequest)
+        if (MaxImagesPerRequest is < 1 or > MaxImagesPerCall)
         {
-            return $"MaxCount must be between 1 and {MaxCountPerRequest}, not {MaxCount}";
+            return $"MaxImagesPerRequest must be between 1 and {MaxImagesPerCall}, not {MaxImagesPerRequest}";
         }
 
         return TimeoutSeconds is < 1 or > MaxTimeoutSeconds

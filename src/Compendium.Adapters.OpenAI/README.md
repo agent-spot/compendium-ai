@@ -172,7 +172,7 @@ services.AddCompendiumOpenAIImages(builder.Configuration);   // or AddCompendium
     "DefaultResolution": "Standard",              // Standard, High or UltraHigh
     "Quality": "medium",                          // optional: low, medium, high, xhigh, max, auto; sent only when set
     "OutputFormat": "png",                        // png, jpeg or webp
-    "MaxCount": 10,                               // the most images per call, 10 at OpenAI
+    "MaxImagesPerRequest": 10,                    // the most images per call, 10 at OpenAI
     "TimeoutSeconds": 300
   }
 }
@@ -213,14 +213,13 @@ foreach (var image in result.Value.Images)
 
   A ratio outside 1:3 to 3:1 is `AI.InvalidRequest`. These sizes are documented for the Sunburst and Flare models; an older
   model takes only 1024x1024, 1536x1024 and 1024x1536.
-- Without a ratio, the model chooses the shape (`size: auto`) when the call names no resolution and `DefaultResolution` is
-  `Standard`. OpenAI's `auto` takes no resolution, so a resolution asked by the call, or a higher default, gives a square of
-  that resolution: the resolution decides the price, the missing ratio means any shape will do.
+- Without a ratio, the image is a square of the resolution asked, or of `DefaultResolution`. OpenAI's own `size: auto` is
+  never sent: it takes no resolution, and the resolution decides the price.
 - The usage carries the input and output tokens, with the part of the images. `CachedInputTokens` is always `null`: the
   Images API does not report it.
 - Fewer images than asked are returned as they are, those made being billed.
-- **Nothing is ever sent again**: a generation is billed, even when its answer is lost. The client has no resilience handler,
-  and removes the one an application adds to all its clients (`ConfigureHttpClientDefaults`).
+- **Nothing is ever sent again**: a generation is billed, even when its answer is lost. The client follows no redirect, has no
+  resilience handler, and removes the one an application adds to all its clients (`ConfigureHttpClientDefaults`).
 - Neither the prompt, the images nor the key is logged or repeated in an error. OpenAI's own message is left out too, since
   it may quote the request; its `code`, `type` and `param` are given, and its request id is logged.
 
