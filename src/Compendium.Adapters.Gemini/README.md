@@ -8,7 +8,7 @@ Direct adapter for the **Google Gemini REST API** (`https://generativelanguage.g
 | Abstractions pin | `Compendium.Abstractions.AI` 1.0.1 |
 | HTTP stack | Typed `HttpClient` + `Microsoft.Extensions.Http.Resilience` (standard pipeline) + `System.Text.Json` |
 | Auth | `?key=<ApiKey>` query parameter on every request |
-| Surface | Chat completions (sync + SSE streaming), embeddings (single + batched), tool / function calling, structured outputs, system instructions, vision (inline & file-URI) |
+| Surface | Chat completions (sync + SSE streaming), embeddings (single + batched), tool / function calling, structured outputs, system instructions, vision (inline & file-URI); image generation (`IImageGenerator`, registered apart) |
 | Tests | xUnit 2.9 + FluentAssertions + NSubstitute + RichardSzalay.MockHttp |
 
 Sits alongside [`Compendium.Adapters.OpenAI`](https://github.com/sassy-solutions/compendium-adapter-openai) and [`Compendium.Adapters.Anthropic`](https://github.com/sassy-solutions/compendium-adapter-anthropic). Use this adapter when you want direct, billable access to Google's Gemini models (1.5 Pro, 2.0 Flash, the embedding family, etc.) — for cost, latency, or Gemini-specific capabilities (long context, native multimodal). For Vertex AI Gemini (Google Cloud auth, different endpoints), use the separate `compendium-adapter-vertex-gemini` package once it lands.
@@ -193,6 +193,77 @@ var request = new CompletionRequest
 
 These parts are appended to the last user content. Files larger than ~20 MB should be uploaded via the Files API and referenced by `fileUri`.
 
+### Image generation (`IImageGenerator`)
+
+Google's image models (Nano Banana) make images from a text and up to 14 reference images, through the
+[Interactions API](https://aistudio.google.com/docs/image-generation) (`POST /v1beta/interactions`). The generator is
+registered on its own, with its own options (section `GeminiImages`), and may use another key:
+
+```csharp
+services.AddCompendiumGeminiImages(builder.Configuration);   // or AddCompendiumGeminiImages(o => { o.ApiKey = ...; })
+```
+
+```jsonc
+{
+  "GeminiImages": {
+    "ApiKey": "...",                       // required; sent in the x-goog-api-key header only, never logged
+    "BaseUrl": "https://generativelanguage.googleapis.com",
+    "ApiVersion": "v1beta",
+    "DefaultModel": "gemini-nano-banana-3", // paid tier only
+    "DefaultResolution": "Standard",       // Standard (1K), High (2K) or UltraHigh (4K)
+    "MaxImagesPerRequest": 10,             // the largest Count accepted
+    "TimeoutSeconds": 300                  // of each call
+  }
+}
+```
+
+The options are validated on start. Then:
+
+```csharp
+var result = await generator.GenerateAsync(
+    new ImageGenerationRequest
+    {
+        Prompt = "The same mug, on a beach at dawn",
+        References = [ImagePart.FromBytes("image/png", mugBytes)],
+        AspectRatio = "4:5",
+        Count = 2,
+    },
+    ct);
+
+foreach (var image in result.Value.Images)
+{
+    Save(image.Bytes, image.MediaType);   // the bytes exactly as Google sent them
+}
+```
+
+- **One call per image.** The API takes no number of images, so `Count` images are `Count` calls, 4 at a time. When some
+  fail, the images of the others are returned, with the usage of those calls alone. A bad key, no credit, a rate limit or
+  an unknown model stops the calls not yet sent. A model that puts several images in one answer has them all returned:
+  there may be more images than `Count`.
+- **No retry.** A generation is billed: no call is sent again, no redirect is followed, and the resilience handler an
+  application gives to all its clients (`ConfigureHttpClientDefaults`) is removed from this one.
+- **Not stored.** Google keeps interactions by default (55 days on the paid tier); every request says `store: false`.
+- **References.** Bytes: PNG, JPEG, WebP, HEIC or HEIF, 100 MB in base64 for the whole request. An `https` address, which
+  Google fetches itself: PNG, JPEG, WebP or BMP. Anything else is `AI.UnsupportedContent`, before any call.
+- **Aspect ratios.** `1:1`, `2:3`, `3:2`, `3:4`, `4:3`, `4:5`, `5:4`, `9:16`, `16:9`, `21:9`, and, except on
+  `gemini-3-pro-image` and `gemini-2.5-flash-image`, `1:4`, `4:1`, `1:8`, `8:1`. `gemini-3.1-flash-lite-image` and
+  `gemini-2.5-flash-image` make the `Standard` resolution only. Another value is `AI.InvalidRequest`, before any call.
+- **Drafts.** The images a model tries while it reasons (`thought` steps) are never returned.
+- **Usage.** `OutputTokens` adds the reasoning tokens to Google's output tokens, since both are billed. A count Google
+  does not give, for one call or for all, is `null`.
+- **Logs and errors** carry the model, the counts, the status and Google's error code, never the prompt, an image, the
+  key, or Google's message (it may quote the request).
+
+| Google's answer | `Error.Code` |
+|---|---|
+| 401, 403, or a 400 with the reason `API_KEY_INVALID` | `AI.InvalidApiKey` |
+| 402 | `AI.InsufficientCredits` |
+| 404 with `model_not_found` or `not_found` | `AI.ModelNotFound` |
+| 429 | `AI.RateLimitExceeded`, with the `Retry-After` when there is one |
+| A blocked generation (`safety`, `image_safety`, `prohibited_content`, `blocklist`…) | `AI.ContentFiltered` |
+| No answer within `TimeoutSeconds` | `AI.Timeout` |
+| Anything else, including a 200 without a readable image | `AI.ImageGenerationFailed` |
+
 ### Cancellation
 
 Every async surface accepts a `CancellationToken`. The adapter:
@@ -228,7 +299,7 @@ Live tests live in [`tests/Integration/Compendium.Adapters.Gemini.IntegrationTes
 
 - skip automatically when `GEMINI_API_KEY` is unset;
 - are excluded from the default CI run via `--filter "FullyQualifiedName!~IntegrationTests"`;
-- hit `gemini-2.0-flash` / `text-embedding-004` so they cost cents per full run.
+- hit `gemini-2.0-flash` / `text-embedding-004`, and make one image with `gemini-nano-banana-3`, so they cost cents per full run.
 
 ```bash
 export GEMINI_API_KEY=...

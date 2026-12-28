@@ -4,7 +4,7 @@
     <AssemblyName>Compendium.Adapters.Gemini</AssemblyName>
     <RootNamespace>Compendium.Adapters.Gemini</RootNamespace>
     <PackageId>Compendium.Adapters.Gemini</PackageId>
-    <Description>Google Gemini direct API adapter for Compendium Framework. Implements IAIProvider against the public Gemini REST API — chat completions, streaming, embeddings, tool/function calling, structured outputs, vision, and system instructions.</Description>
+    <Description>Google Gemini direct API adapter for Compendium Framework. Implements IAIProvider against the public Gemini REST API — chat completions, streaming, embeddings, tool/function calling, structured outputs, vision, and system instructions — and IImageGenerator over the Interactions API (Nano Banana).</Description>
     <PackageTags>compendium;adapter;gemini;google;ai;llm;embeddings</PackageTags>
     <IsPackable>true</IsPackable>
   </PropertyGroup>
