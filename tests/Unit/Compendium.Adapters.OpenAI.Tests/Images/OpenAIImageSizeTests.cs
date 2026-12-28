@@ -58,9 +58,9 @@ public class OpenAIImageSizeTests
     }
 
     [Fact]
-    public void For_NoRatioAndNoResolution_LetsTheModelChoose()
+    public void For_NoRatioAndNoResolution_IsASquareOfTheDefaultResolution()
     {
-        OpenAIImageSize.For(null, null, ImageResolution.Standard).Value.Should().Be("auto");
+        OpenAIImageSize.For(null, null, ImageResolution.Standard).Value.Should().Be("1024x1024");
     }
 
     [Theory]

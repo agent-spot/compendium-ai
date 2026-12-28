@@ -107,6 +107,15 @@ public static class ServiceCollectionExtensions
             var options = sp.GetRequiredService<IOptions<OpenAIImageOptions>>().Value;
             client.Timeout = TimeSpan.FromSeconds(options.TimeoutSeconds);
         })
+        .RedactLoggedHeaders(_ => true)
+        .ConfigurePrimaryHttpMessageHandler((handler, _) =>
+        {
+            // A redirect would send the generation again.
+            if (handler is SocketsHttpHandler sockets)
+            {
+                sockets.AllowAutoRedirect = false;
+            }
+        })
         .RemoveAllResilienceHandlers();
 #pragma warning restore EXTEXP0001
 

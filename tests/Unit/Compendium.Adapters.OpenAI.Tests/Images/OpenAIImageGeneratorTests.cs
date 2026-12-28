@@ -93,7 +93,7 @@ public class OpenAIImageGeneratorTests
         call.Url.Should().Be(EditsUrl);
         var body = JsonDocument.Parse(call.Body).RootElement;
         body.EnumerateObject().Select(p => p.Name).Should().Equal("model", "prompt", "images", "n", "size", "output_format");
-        body.GetProperty("size").GetString().Should().Be("auto");
+        body.GetProperty("size").GetString().Should().Be("1024x1024");
         var images = body.GetProperty("images").EnumerateArray().ToList();
         images.Should().OnlyContain(i => i.EnumerateObject().Count() == 1);
         images.Select(i => i.GetProperty("image_url").GetString()).Should().Equal(
@@ -434,7 +434,7 @@ public class OpenAIImageGeneratorTests
     [Fact]
     public async Task GenerateAsync_MoreImagesThanTheOptionsAllow_FailsWithoutACall()
     {
-        var (sut, calls) = Create(Answer(DocumentedAnswer), o => o.MaxCount = 2);
+        var (sut, calls) = Create(Answer(DocumentedAnswer), o => o.MaxImagesPerRequest = 2);
 
         var result = await sut.GenerateAsync(Request() with { Count = 3 }, CancellationToken.None);
 

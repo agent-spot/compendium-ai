@@ -24,7 +24,7 @@ public class OpenAIImageOptionsTests
         options.DefaultResolution.Should().Be(ImageResolution.Standard);
         options.Quality.Should().BeNull();
         options.OutputFormat.Should().Be("png");
-        options.MaxCount.Should().Be(10);
+        options.MaxImagesPerRequest.Should().Be(10);
         options.TimeoutSeconds.Should().Be(300);
     }
 
@@ -38,8 +38,8 @@ public class OpenAIImageOptionsTests
         { o => o.Quality = "best", "Quality" },
         { o => o.OutputFormat = "gif", "OutputFormat" },
         { o => o.OutputFormat = "", "OutputFormat" },
-        { o => o.MaxCount = 0, "MaxCount" },
-        { o => o.MaxCount = 11, "MaxCount" },
+        { o => o.MaxImagesPerRequest = 0, "MaxImagesPerRequest" },
+        { o => o.MaxImagesPerRequest = 11, "MaxImagesPerRequest" },
         { o => o.TimeoutSeconds = 0, "TimeoutSeconds" },
         { o => o.TimeoutSeconds = int.MaxValue, "TimeoutSeconds" },
     };

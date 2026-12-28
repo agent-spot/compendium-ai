@@ -26,9 +26,6 @@ namespace Compendium.Adapters.OpenAI.Services;
 /// </remarks>
 internal static class OpenAIImageSize
 {
-    /// <summary>The model chooses the shape from the prompt.</summary>
-    public const string Auto = "auto";
-
     internal const int Step = 16;
     internal const int MaxEdge = 3840;
     internal const int MaxRatio = 3;
@@ -41,9 +38,8 @@ internal static class OpenAIImageSize
     /// The size for a request, or <c>AI.InvalidRequest</c> when the ratio is malformed or outside 1:3 to 3:1.
     /// </summary>
     /// <remarks>
-    /// Without a ratio, the shape is the model's choice (<see cref="Auto"/>) only when no resolution is asked and the default
-    /// one is Standard: <c>auto</c> takes no resolution, and OpenAI does not document the one it picks. Any resolution asked,
-    /// or a higher default, is honoured with a square, since it decides the price.
+    /// Without a ratio, a square of the resolution: OpenAI's <c>auto</c> takes no resolution and does not say which one it
+    /// picks, and the resolution decides the price.
     /// </remarks>
     public static Result<string> For(string? aspectRatio, ImageResolution? asked, ImageResolution byDefault)
     {
@@ -55,9 +51,7 @@ internal static class OpenAIImageSize
 
         if (aspectRatio is null)
         {
-            return asked is null && resolution == ImageResolution.Standard
-                ? Result.Success(Auto)
-                : Result.Success(Format(Closest(1, 1, resolution)));
+            return Result.Success(Format(Closest(1, 1, resolution)));
         }
 
         if (!TryParse(aspectRatio, out var width, out var height))
