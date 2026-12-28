@@ -131,6 +131,12 @@ public static class AIErrors
         Error.Failure($"{Prefix}.RerankFailed", $"Rerank operation failed: {reason}.");
 
     /// <summary>
+    /// The image generation failed, or its answer carried no image.
+    /// </summary>
+    public static Error ImageGenerationFailed(string reason) =>
+        Error.Failure($"{Prefix}.ImageGenerationFailed", $"Image generation failed: {reason}.");
+
+    /// <summary>
     /// The query supplied to a rerank or retrieval operation is invalid (e.g. empty or whitespace).
     /// </summary>
     public static Error InvalidQuery(string reason) =>
