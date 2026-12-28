@@ -4,8 +4,8 @@
     <AssemblyName>Compendium.Adapters.OpenAI</AssemblyName>
     <RootNamespace>Compendium.Adapters.OpenAI</RootNamespace>
     <PackageId>Compendium.Adapters.OpenAI</PackageId>
-    <Description>OpenAI direct API adapter for Compendium Framework. Implements IAIProvider against the OpenAI REST API — chat completions, streaming, embeddings, tool calling, and structured outputs.</Description>
-    <PackageTags>compendium;adapter;openai;ai;llm;embeddings</PackageTags>
+    <Description>OpenAI direct API adapter for Compendium Framework. Implements IAIProvider against the OpenAI REST API — chat completions, streaming, embeddings, tool calling, and structured outputs — and IImageGenerator over its Images API.</Description>
+    <PackageTags>compendium;adapter;openai;ai;llm;embeddings;images</PackageTags>
     <IsPackable>true</IsPackable>
   </PropertyGroup>
 

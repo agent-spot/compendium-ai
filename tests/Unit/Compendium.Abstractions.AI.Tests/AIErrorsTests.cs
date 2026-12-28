@@ -212,6 +212,18 @@ public class AIErrorsTests
     }
 
     [Fact]
+    public void ImageGenerationFailed_ShouldReturnFailureErrorWithReason()
+    {
+        // Act
+        var error = AIErrors.ImageGenerationFailed("the answer carries no image");
+
+        // Assert
+        error.Code.Should().Be("AI.ImageGenerationFailed");
+        error.Message.Should().Be("Image generation failed: the answer carries no image.");
+        error.Type.Should().Be(ErrorType.Failure);
+    }
+
+    [Fact]
     public void InvalidQuery_ShouldReturnValidationError()
     {
         // Act
