@@ -34,8 +34,12 @@ follow the `v*` tags. Earlier versions are described in the generated notes of t
   body, what is known of each model, paths of the usage, meaning of the HTTP statuses, and how the list of models is read
   (paths, equalities, tables of values, units and dates; no expression). It does responses, streams, native tools,
   structured output, reasoning, embeddings and the list of models, and the GLM dialect when it is named. The names and
-  paths default to OpenAI's, and the same request is then the same bytes as the OpenAI adapter's. A parameter is left
-  out only when the model's list is whole and does not name it; tools are refused before the call only for a model known
+  paths default to OpenAI's: a request of text with an explicit `MaxTokens`, and no tools, schema nor reasoning, is then
+  the same bytes as the OpenAI adapter's. Beyond it they differ: without `MaxTokens` the OpenAI adapter sends its default
+  (4096) and this one none; with reasoning the OpenAI adapter sends `max_completion_tokens` and no temperature, this one
+  `max_tokens` and the temperature; only the OpenAI adapter sends `response_format` for a `ResponseSchema` by default,
+  and only this one sends `tools`. A redirect is not followed, `TimeoutSeconds` covers the reading of the answer (for a
+  stream, until it begins), and the key is taken out of the errors and of the logs. A parameter is left out only when the model's list is whole and does not name it; tools are refused before the call only for a model known
   not to call them; a price that could be read in two ways is refused, not guessed. A completion is never sent twice.
   No existing adapter moves to it. (PFD-03)
 - **Images and PDFs the model reads itself: `Message.Parts`.** `Compendium.Abstractions.AI` gains `ContentPart`

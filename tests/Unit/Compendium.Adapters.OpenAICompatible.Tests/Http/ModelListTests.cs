@@ -38,7 +38,7 @@ public class ModelListTests
             """
             {"models":[{"key":"m-1","title":"Model 1","kind":"chat","limits":{"context":200000,"output":"8000"},"in":["text","image"],
               "tools":true,"params":["temperature","max_tokens"],"end":"31/01/2027",
-              "price":{"in":"0.000002","out":"0.00001","read":"0.0000002","write":"0.0000025","in_long":"0.000004","out_long":"0.00002"}}]}
+              "price":{"in":"0.000002","out":"0.00001","read":"0.0000002","write":"0.0000025","in_long":"0.000004","out_long":"0.00002","read_long":"0.0000004","write_long":"0.000005"}}]}
             """,
             l =>
             {
@@ -66,6 +66,8 @@ public class ModelListTests
                         InputTokens = 128_000,
                         Input = new PriceLine { Path = "price.in_long", Unit = "token" },
                         Output = new PriceLine { Path = "price.out_long", Unit = "token" },
+                        CacheRead = new PriceLine { Path = "price.read_long", Unit = "token" },
+                        CacheWrite = new PriceLine { Path = "price.write_long", Unit = "token" },
                     },
                 };
             });
@@ -86,7 +88,14 @@ public class ModelListTests
         model.PricingCacheReadPerMillion.Should().Be(0.2m);
         model.PricingCacheWritePerMillion.Should().Be(2.5m);
         model.PricingCurrency.Should().Be("USD");
-        model.PricingTiers.Should().Equal(new ModelPriceTier { AboveInputTokens = 128_000, InputPerMillion = 4m, OutputPerMillion = 20m });
+        model.PricingTiers.Should().Equal(new ModelPriceTier
+        {
+            AboveInputTokens = 128_000,
+            InputPerMillion = 4m,
+            OutputPerMillion = 20m,
+            CacheReadPerMillion = 0.4m,
+            CacheWritePerMillion = 5m,
+        });
     }
 
     [Theory]

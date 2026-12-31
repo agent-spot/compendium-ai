@@ -53,8 +53,22 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IValidateOptions<OpenAICompatibleOptions>, OpenAICompatibleOptionsValidator>();
         services.AddOptions<OpenAICompatibleOptions>().ValidateOnStart();
 
-        var client = services.AddHttpClient<OpenAICompatibleHttpClient>((sp, http) =>
-            http.Timeout = TimeSpan.FromSeconds(sp.GetRequiredService<IOptions<OpenAICompatibleOptions>>().Value.TimeoutSeconds));
+        // The client counts the time itself, the reading of the answer included.
+        var client = services.AddHttpClient<OpenAICompatibleHttpClient>(http => http.Timeout = Timeout.InfiniteTimeSpan);
+
+        // A redirect followed would take the key, the headers and the conversation to an address the options do not name.
+        client.ConfigurePrimaryHttpMessageHandler((handler, _) =>
+        {
+            switch (handler)
+            {
+                case SocketsHttpHandler sockets:
+                    sockets.AllowAutoRedirect = false;
+                    break;
+                case HttpClientHandler http:
+                    http.AllowAutoRedirect = false;
+                    break;
+            }
+        });
         client.AddStandardResilienceHandler().Configure((resilience, sp) =>
         {
             // The handler's own ten seconds per attempt would cut a long answer, whatever the options say.

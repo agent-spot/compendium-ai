@@ -52,7 +52,10 @@ public sealed class OpenAICompatibleOptions
     /// <summary>The most inputs of one embeddings request; a longer list goes in several.</summary>
     public int MaxEmbeddingsBatchSize { get; set; } = 32;
 
-    /// <summary>The time a request may take, in seconds.</summary>
+    /// <summary>
+    /// The time a request may take, in seconds, the reading of its answer included; for a stream, the time it may take
+    /// to begin.
+    /// </summary>
     public int TimeoutSeconds { get; set; } = 120;
 
     /// <summary>Logs the bodies of the requests and of the answers at debug level. Never the key.</summary>

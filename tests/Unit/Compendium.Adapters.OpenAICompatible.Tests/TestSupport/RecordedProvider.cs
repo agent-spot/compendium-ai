@@ -6,6 +6,7 @@
 // -----------------------------------------------------------------------
 
 using System.Text;
+using Microsoft.Extensions.Logging;
 
 namespace Compendium.Adapters.OpenAICompatible.Tests.TestSupport;
 
@@ -22,6 +23,9 @@ internal sealed class RecordedProvider : HttpMessageHandler
     public List<HttpRequestMessage> Requests { get; } = new();
 
     public List<string> Bodies { get; } = new();
+
+    /// <summary>What the HTTP client logged.</summary>
+    public RecordedLogs Logs { get; } = new();
 
     public JsonObject Body => (JsonObject)JsonNode.Parse(Bodies[^1])!;
 
@@ -42,7 +46,7 @@ internal sealed class RecordedProvider : HttpMessageHandler
         new OpenAICompatibleOptionsValidator().Validate(null, options).FailureMessage.Should().BeNull("the options of a test are valid");
         var wrapped = Options.Create(options);
         return new OpenAICompatibleAIProvider(
-            new OpenAICompatibleHttpClient(new HttpClient(this), wrapped, NullLogger<OpenAICompatibleHttpClient>.Instance),
+            new OpenAICompatibleHttpClient(new HttpClient(this), wrapped, Logs),
             wrapped,
             NullLogger<OpenAICompatibleAIProvider>.Instance);
     }
@@ -68,4 +72,18 @@ internal sealed class RecordedProvider : HttpMessageHandler
         var (status, body, mediaType) = _answers.Count > 1 ? _answers.Dequeue() : _answers.Peek();
         return new HttpResponseMessage(status) { Content = new StringContent(body, Encoding.UTF8, mediaType) };
     }
+}
+
+/// <summary>The messages of a log, every level on.</summary>
+internal sealed class RecordedLogs : ILogger<OpenAICompatibleHttpClient>
+{
+    public List<string> Messages { get; } = new();
+
+    public IDisposable? BeginScope<TState>(TState state)
+        where TState : notnull => null;
+
+    public bool IsEnabled(LogLevel logLevel) => true;
+
+    public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+        Messages.Add(formatter(state, exception));
 }

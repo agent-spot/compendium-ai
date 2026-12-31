@@ -24,7 +24,7 @@ internal sealed class OpenAICompatibleHttpClient
     private readonly OpenAICompatibleOptions _options;
     private readonly ILogger<OpenAICompatibleHttpClient> _logger;
 
-    // The settings of the other adapters: the same request is written with the same bytes.
+    // The settings of the other adapters, so that the same body is written with the same bytes.
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = false };
 
     public OpenAICompatibleHttpClient(
@@ -38,56 +38,55 @@ internal sealed class OpenAICompatibleHttpClient
         _httpClient.BaseAddress ??= new Uri(_options.BaseUrl.TrimEnd('/') + "/");
     }
 
-    public async Task<Result<JsonElement>> PostAsync(string route, JsonObject body, string model, CancellationToken cancellationToken)
-    {
-        var sent = await SendAsync(HttpMethod.Post, route, body, model, HttpCompletionOption.ResponseContentRead, cancellationToken);
-        if (sent.IsFailure)
-        {
-            return Result.Failure<JsonElement>(sent.Error);
-        }
-
-        using var response = sent.Value;
-        return Parse(await response.Content.ReadAsStringAsync(cancellationToken), model);
-    }
-
-    /// <summary>A GET whose answer is refused beyond <paramref name="maxBytes"/>.</summary>
-    public async Task<Result<JsonElement>> GetAsync(string route, int maxBytes, CancellationToken cancellationToken)
-    {
-        var sent = await SendAsync(HttpMethod.Get, route, null, null, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-        if (sent.IsFailure)
-        {
-            return Result.Failure<JsonElement>(sent.Error);
-        }
-
-        using var response = sent.Value;
-        try
-        {
-            await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
-            using var read = new MemoryStream();
-            var buffer = new byte[81_920];
-            int count;
-            while ((count = await stream.ReadAsync(buffer, cancellationToken)) > 0)
+    public Task<Result<JsonElement>> PostAsync(string route, JsonObject body, string model, CancellationToken cancellationToken) =>
+        InTimeAsync(
+            async inTime =>
             {
-                if (read.Length + count > maxBytes)
+                var sent = await SendAsync(HttpMethod.Post, route, body, model, HttpCompletionOption.ResponseContentRead, inTime);
+                if (sent.IsFailure)
                 {
-                    return Result.Failure<JsonElement>(AIErrors.ProviderError($"The answer is longer than {maxBytes} bytes."));
+                    return Result.Failure<JsonElement>(sent.Error);
                 }
 
-                read.Write(buffer, 0, count);
-            }
+                using var response = sent.Value;
+                return Parse(await response.Content.ReadAsStringAsync(inTime), model);
+            },
+            cancellationToken);
 
-            return Parse(Encoding.UTF8.GetString(read.GetBuffer(), 0, (int)read.Length), null);
-        }
-        catch (IOException ex)
-        {
-            _logger.LogWarning(ex, "{Provider} answer cut while reading", _options.ProviderId);
-            return Result.Failure<JsonElement>(AIErrors.ProviderError(Redact(ex.Message)));
-        }
-    }
+    /// <summary>A GET whose answer is refused beyond <paramref name="maxBytes"/>.</summary>
+    public Task<Result<JsonElement>> GetAsync(string route, int maxBytes, CancellationToken cancellationToken) =>
+        InTimeAsync(
+            async inTime =>
+            {
+                var sent = await SendAsync(HttpMethod.Get, route, null, null, HttpCompletionOption.ResponseHeadersRead, inTime);
+                if (sent.IsFailure)
+                {
+                    return Result.Failure<JsonElement>(sent.Error);
+                }
+
+                using var response = sent.Value;
+                await using var stream = await response.Content.ReadAsStreamAsync(inTime);
+                using var read = new MemoryStream();
+                var buffer = new byte[81_920];
+                int count;
+                while ((count = await stream.ReadAsync(buffer, inTime)) > 0)
+                {
+                    if (read.Length + count > maxBytes)
+                    {
+                        return Result.Failure<JsonElement>(AIErrors.ProviderError($"The answer is longer than {maxBytes} bytes."));
+                    }
+
+                    read.Write(buffer, 0, count);
+                }
+
+                return Parse(Encoding.UTF8.GetString(read.GetBuffer(), 0, (int)read.Length), null);
+            },
+            cancellationToken);
 
     /// <summary>
     /// The stream's frames. <paramref name="onDone"/> is called when its <c>[DONE]</c> is read: a stream that ends
     /// without it may have been cut. A read that fails, or an error sent in a frame, ends the stream with a failure.
+    /// The time a request may take runs until the stream begins, not while it is read.
     /// </summary>
     public async IAsyncEnumerable<Result<JsonElement>> StreamAsync(
         string route,
@@ -96,7 +95,8 @@ internal sealed class OpenAICompatibleHttpClient
         Action onDone,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        var sent = await SendAsync(HttpMethod.Post, route, body, model, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        var sent = await InTimeAsync(
+            inTime => SendAsync(HttpMethod.Post, route, body, model, HttpCompletionOption.ResponseHeadersRead, inTime), cancellationToken);
         if (sent.IsFailure)
         {
             yield return Result.Failure<JsonElement>(sent.Error);
@@ -147,7 +147,7 @@ internal sealed class OpenAICompatibleHttpClient
 
             if (_options.EnableLogging)
             {
-                _logger.LogDebug("{Provider} frame: {Data}", _options.ProviderId, data);
+                _logger.LogDebug("{Provider} frame: {Data}", _options.ProviderId, Redact(data));
             }
 
             var frame = Read(data);
@@ -170,53 +170,64 @@ internal sealed class OpenAICompatibleHttpClient
     private async Task<Result<HttpResponseMessage>> SendAsync(
         HttpMethod method, string route, JsonObject? body, string? model, HttpCompletionOption completion, CancellationToken cancellationToken)
     {
-        try
+        using var request = new HttpRequestMessage(method, route);
+        if (body is not null)
         {
-            using var request = new HttpRequestMessage(method, route);
-            if (body is not null)
+            var json = body.ToJsonString(JsonOptions);
+            request.Content = new StringContent(json, Encoding.UTF8, "application/json");
+            if (_options.EnableLogging)
             {
-                var json = body.ToJsonString(JsonOptions);
-                request.Content = new StringContent(json, Encoding.UTF8, "application/json");
-                if (_options.EnableLogging)
-                {
-                    _logger.LogDebug("{Provider} request: {Request}", _options.ProviderId, json);
-                }
-            }
-
-            AddHeaders(request.Headers);
-            var response = await _httpClient.SendAsync(request, completion, cancellationToken);
-            if (response.IsSuccessStatusCode)
-            {
-                return Result.Success(response);
-            }
-
-            using (response)
-            {
-                var content = await response.Content.ReadAsStringAsync(cancellationToken);
-                var (message, code) = Describe(Read(content));
-                return Result.Failure<HttpResponseMessage>(ErrorMap.For(
-                    _options,
-                    (int)response.StatusCode,
-                    Redact(message ?? $"HTTP {(int)response.StatusCode}"),
-                    code,
-                    model,
-                    response.Headers.RetryAfter?.Delta));
+                _logger.LogDebug("{Provider} request: {Request}", _options.ProviderId, Redact(json));
             }
         }
-        catch (Exception ex) when (ex is TaskCanceledException or TimeoutRejectedException && !cancellationToken.IsCancellationRequested)
+
+        AddHeaders(request.Headers);
+        var response = await _httpClient.SendAsync(request, completion, cancellationToken);
+        if (response.IsSuccessStatusCode)
+        {
+            return Result.Success(response);
+        }
+
+        using (response)
+        {
+            var content = await response.Content.ReadAsStringAsync(cancellationToken);
+            var (message, code) = Describe(Read(content));
+            return Result.Failure<HttpResponseMessage>(ErrorMap.For(
+                _options,
+                (int)response.StatusCode,
+                message ?? $"HTTP {(int)response.StatusCode}",
+                code,
+                model,
+                response.Headers.RetryAfter?.Delta));
+        }
+    }
+
+    /// <summary>
+    /// What <paramref name="call"/> gives within <see cref="OpenAICompatibleOptions.TimeoutSeconds"/>, all it reads
+    /// included. A provider that does not answer in time, or not at all, is a failure; the caller's own cancellation is not.
+    /// </summary>
+    private async Task<Result<T>> InTimeAsync<T>(Func<CancellationToken, Task<Result<T>>> call, CancellationToken cancellationToken)
+    {
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        deadline.CancelAfter(TimeSpan.FromSeconds(_options.TimeoutSeconds));
+        try
+        {
+            return await call(deadline.Token);
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or TimeoutRejectedException && !cancellationToken.IsCancellationRequested)
         {
             _logger.LogWarning(ex, "{Provider} request timed out", _options.ProviderId);
-            return Result.Failure<HttpResponseMessage>(AIErrors.Timeout(TimeSpan.FromSeconds(_options.TimeoutSeconds)));
+            return Result.Failure<T>(AIErrors.Timeout(TimeSpan.FromSeconds(_options.TimeoutSeconds)));
         }
         catch (ExecutionRejectedException ex)
         {
             _logger.LogWarning(ex, "{Provider} is not called for now", _options.ProviderId);
-            return Result.Failure<HttpResponseMessage>(AIErrors.ProviderUnavailable(_options.ProviderId));
+            return Result.Failure<T>(AIErrors.ProviderUnavailable(_options.ProviderId));
         }
         catch (Exception ex) when (ex is HttpRequestException or IOException)
         {
             _logger.LogError(ex, "HTTP error communicating with {Provider}", _options.ProviderId);
-            return Result.Failure<HttpResponseMessage>(AIErrors.ProviderError(Redact(ex.Message)));
+            return Result.Failure<T>(AIErrors.ProviderError(Redact(ex.Message)));
         }
     }
 
@@ -239,7 +250,7 @@ internal sealed class OpenAICompatibleHttpClient
     {
         if (_options.EnableLogging)
         {
-            _logger.LogDebug("{Provider} response: {Content}", _options.ProviderId, content);
+            _logger.LogDebug("{Provider} response: {Content}", _options.ProviderId, Redact(content));
         }
 
         if (Read(content) is not { } json)
@@ -265,21 +276,21 @@ internal sealed class OpenAICompatibleHttpClient
 
         var (message, code) = Describe(json);
         return ErrorMap.For(
-            _options, int.TryParse(code, out var status) ? status : 0, Redact(message ?? "The provider returned an error."), code, model, null);
+            _options, int.TryParse(code, out var status) ? status : 0, message ?? "The provider returned an error.", code, model, null);
     }
 
     /// <summary>
     /// What an error body says: <c>error.message</c> and <c>error.code</c>, or the <c>error</c>, <c>message</c> or
-    /// <c>detail</c> it has at its root. A body read in none of these ways is not passed on.
+    /// <c>detail</c> it has at its root, without the key. A body read in none of these ways is not passed on.
     /// </summary>
-    private static (string? Message, string? Code) Describe(JsonElement? body)
+    private (string? Message, string? Code) Describe(JsonElement? body)
     {
         if (body is not { ValueKind: JsonValueKind.Object } json)
         {
             return (null, null);
         }
 
-        string? At(string path) => FieldPath.TextOf(FieldPath.One(json, path));
+        string? At(string path) => FieldPath.TextOf(FieldPath.One(json, path)) is { } text ? Redact(text) : null;
         return (
             At("error.message") ?? At("error") ?? At("message") ?? At("detail"),
             At("error.code") ?? At("error.type") ?? At("code"));

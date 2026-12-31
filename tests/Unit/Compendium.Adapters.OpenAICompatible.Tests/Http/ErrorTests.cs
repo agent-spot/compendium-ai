@@ -8,7 +8,7 @@
 namespace Compendium.Adapters.OpenAICompatible.Tests.Http;
 
 /// <summary>
-/// The errors of a provider: its own meaning of a status first, and the key never in a message.
+/// The errors of a provider: its own meaning of a status first, and the key never in an error nor in a log.
 /// </summary>
 public class ErrorTests
 {
@@ -59,6 +59,43 @@ public class ErrorTests
             HttpStatusCode.InternalServerError, $$$"""{"error":{"message":"Key {{{RecordedProvider.ApiKey}}} is wrong."}}""");
 
         error.Message.Should().Contain("***").And.NotContain(RecordedProvider.ApiKey);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.InternalServerError)]
+    [InlineData(HttpStatusCode.OK)]
+    public async Task TheKey_IsNeverInTheCodeOfTheProvider(HttpStatusCode status)
+    {
+        var error = await ErrorOf(status, $$$"""{"error":{"message":"No.","code":"key_{{{RecordedProvider.ApiKey}}}"}}""");
+
+        error.Message.Should().Contain("key_***").And.NotContain(RecordedProvider.ApiKey);
+    }
+
+    [Fact]
+    public async Task TheKey_IsNeverInTheLogOfARequestNorOfAResponse()
+    {
+        var recorded = new RecordedProvider().Answers(
+            $$$"""{"choices":[{"finish_reason":"stop","message":{"content":"heard {{{RecordedProvider.ApiKey}}}"}}]}""");
+
+        await recorded.Provider(o => o.EnableLogging = true).CompleteAsync(
+            RecordedProvider.Request() with { Messages = [Message.User($"said {RecordedProvider.ApiKey}")] });
+
+        recorded.Logs.Messages.Should().ContainSingle(m => m.Contains("said ***"))
+            .And.ContainSingle(m => m.Contains("heard ***"))
+            .And.NotContain(m => m.Contains(RecordedProvider.ApiKey));
+    }
+
+    [Fact]
+    public async Task TheKey_IsNeverInTheLogOfAStream()
+    {
+        var recorded = new RecordedProvider().Streams(
+            $$$"""{"choices":[{"delta":{"content":"heard {{{RecordedProvider.ApiKey}}}"},"finish_reason":"stop"}]}""", "[DONE]");
+
+        await RecordedProvider.Read(
+            recorded.Provider(o => o.EnableLogging = true).StreamCompleteAsync(RecordedProvider.Request()));
+
+        recorded.Logs.Messages.Should().ContainSingle(m => m.Contains("heard ***"))
+            .And.NotContain(m => m.Contains(RecordedProvider.ApiKey));
     }
 
     [Fact]

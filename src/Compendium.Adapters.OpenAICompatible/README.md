@@ -66,7 +66,9 @@ The options are validated on start.
 - **A list of models** that is missing from the answer is a failure, not an empty list. `HealthCheckAsync` reads that list.
 - **A stream** gives its usage and its tool calls on the final chunk. One that ends without a finish reason nor `[DONE]` is `AI.StreamInterrupted`.
 - **A completion is never sent twice**: only the reads are retried.
-- **The key** goes in its header, and is taken out of the error messages. `Headers` is not a place for a secret.
+- **The key** goes in its header, and is taken out of the errors and of the logs. `Headers` is not a place for a secret.
+- **A redirect is not followed**: it is a failure, and nothing goes to the address it names. If you replace the primary handler of the `HttpClient` with one of your own, turn its redirects off.
+- **`TimeoutSeconds`** covers a request and the whole of its answer (`AI.Timeout`); for a stream, only until it begins.
 - **`Dialect: "glm"`** asks and reads the GLM models as [`Compendium.Adapters.ZAi.Glm`](https://github.com/SCOJH/compendium-ai/blob/main/docs/adr/0001-glm-dialect.md) says.
 
 ## Tools
