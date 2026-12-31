@@ -105,22 +105,14 @@ internal sealed class OpenAIAIProvider : IAIProvider
 
         var apiRequest = MapToApiRequest(request, model, stream: true, responseSchema.Value);
 
-        var index = 0;
-        await foreach (var chunk in _httpClient.StreamChatCompletionAsync(apiRequest, cancellationToken))
+        // OpenAI sends the usage on one more chunk, after the finish reason.
+        var chunks = CompletionStreams.EndWithUsageAsync(
+            _httpClient.StreamChatCompletionAsync(apiRequest, cancellationToken),
+            (chunk, index) => Result.Success(MapToCompletionChunk(chunk, index)),
+            cancellationToken);
+        await foreach (var chunk in chunks)
         {
-            if (chunk.IsFailure)
-            {
-                yield return Result.Failure<CompletionChunk>(chunk.Error);
-                yield break;
-            }
-
-            var completionChunk = MapToCompletionChunk(chunk.Value, index++);
-            yield return Result.Success(completionChunk);
-
-            if (completionChunk.IsFinal)
-            {
-                yield break;
-            }
+            yield return chunk;
         }
     }
 
@@ -294,12 +286,14 @@ internal sealed class OpenAIAIProvider : IAIProvider
         apiRequest.PresencePenalty = null;
     }
 
-    private static UsageStats MapUsage(OpenAIUsage? usage) => new()
-    {
-        PromptTokens = usage?.PromptTokens ?? 0,
-        CompletionTokens = usage?.CompletionTokens ?? 0,
-        ReasoningTokens = usage?.CompletionTokensDetails?.ReasoningTokens,
-    };
+    private static UsageStats MapUsage(OpenAIUsage? usage) => UsagePaths.OpenAI.Complete(
+        new UsageStats
+        {
+            PromptTokens = usage?.PromptTokens ?? 0,
+            CompletionTokens = usage?.CompletionTokens ?? 0,
+            ReasoningTokens = usage?.CompletionTokensDetails?.ReasoningTokens,
+        },
+        usage?.More);
 
     private static void ApplyTools(OpenAIChatCompletionRequest apiRequest, CompletionRequest request)
     {

@@ -67,14 +67,58 @@ public sealed record AIModel
     public bool SupportsTools { get; init; }
 
     /// <summary>
-    /// Gets the pricing per million input tokens in USD.
+    /// Gets the pricing per million input tokens, in <see cref="PricingCurrency"/> (USD when it is not set).
     /// </summary>
     public decimal? PricingInputPerMillion { get; init; }
 
     /// <summary>
-    /// Gets the pricing per million output tokens in USD.
+    /// Gets the pricing per million output tokens, in <see cref="PricingCurrency"/> (USD when it is not set).
     /// </summary>
     public decimal? PricingOutputPerMillion { get; init; }
+
+    /// <summary>
+    /// Gets the price per million input tokens read from the cache, or <see langword="null"/> when it is not known.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public decimal? PricingCacheReadPerMillion { get; init; }
+
+    /// <summary>
+    /// Gets the price per million input tokens written to the cache, or <see langword="null"/> when it is not known.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public decimal? PricingCacheWritePerMillion { get; init; }
+
+    /// <summary>
+    /// Gets the currency of every price of the model (ISO 4217); <see langword="null"/> (the default) reads as USD.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? PricingCurrency { get; init; }
+
+    /// <summary>
+    /// Gets the prices of the calls whose input goes above a size, from the lowest size to the highest, or
+    /// <see langword="null"/> when the provider announces none.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<ModelPriceTier>? PricingTiers { get; init; }
+
+    /// <summary>
+    /// Gets what the model is for (a conversation, embeddings, a ranking…), one or several names, or <see langword="null"/>
+    /// when the adapter does not say.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? Classes { get; init; }
+
+    /// <summary>
+    /// Gets the request parameters the model accepts, or <see langword="null"/> when the adapter does not say.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ModelParameters? Parameters { get; init; }
+
+    /// <summary>
+    /// Gets the date from which the provider no longer serves the model, or <see langword="null"/> when none is known.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DateOnly? RetiresOn { get; init; }
 
     /// <summary>
     /// Gets additional metadata about the model.

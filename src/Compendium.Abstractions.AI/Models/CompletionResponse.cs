@@ -150,6 +150,46 @@ public sealed record UsageStats
     /// Gets the estimated cost in USD (if available).
     /// </summary>
     public decimal? EstimatedCostUsd { get; init; }
+
+    /// <summary>
+    /// Gets the prompt tokens read from the provider's cache, when it says; <see langword="null"/> otherwise, never zero.
+    /// <see cref="CacheCounting"/> says whether <see cref="PromptTokens"/> already counts them.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? CacheReadTokens { get; init; }
+
+    /// <summary>
+    /// Gets the prompt tokens written to the provider's cache, when it says; <see langword="null"/> otherwise, never zero.
+    /// <see cref="CacheCounting"/> says whether <see cref="PromptTokens"/> already counts them.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? CacheWriteTokens { get; init; }
+
+    /// <summary>
+    /// Gets whether <see cref="PromptTokens"/> counts the tokens of the cache; <see langword="null"/> when the provider says
+    /// neither <see cref="CacheReadTokens"/> nor <see cref="CacheWriteTokens"/>.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public CacheCounting? CacheCounting { get; init; }
+
+    /// <summary>
+    /// Gets the cost the provider announces for the call in its answer, in <see cref="ReportedCostCurrency"/>;
+    /// <see langword="null"/> when it announces none. A figure of the provider, where <see cref="EstimatedCostUsd"/> is computed.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public decimal? ReportedCost { get; init; }
+
+    /// <summary>
+    /// Gets the currency of <see cref="ReportedCost"/> (ISO 4217), or <see langword="null"/> when it is not known.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ReportedCostCurrency { get; init; }
+
+    /// <summary>
+    /// Gets the host that served the call, when the provider routes to several and says which one.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ServedBy { get; init; }
 }
 
 /// <summary>

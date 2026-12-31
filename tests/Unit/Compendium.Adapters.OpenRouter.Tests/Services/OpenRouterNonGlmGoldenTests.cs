@@ -14,6 +14,7 @@ namespace Compendium.Adapters.OpenRouter.Tests.Services;
 /// before the dialect existed (the reasoning channel of #30, 8c11ca7): the exact JSON put on the wire and the exact
 /// <see cref="CompletionResponse"/> / <see cref="CompletionChunk"/> sequence read back, serialised. A non-GLM model that
 /// returns OpenRouter's <c>reasoning</c> field keeps having it ignored, with or without <see cref="ReasoningOptions"/>.
+/// What the usage says is read for every model since: the reasoning tokens, and a usage sent after the finish reason.
 /// </summary>
 public class OpenRouterNonGlmGoldenTests
 {
@@ -111,11 +112,11 @@ public class OpenRouterNonGlmGoldenTests
     private const string ReasoningRequest =
         """{"model":"anthropic/claude-3.5-sonnet","messages":[{"role":"system","content":"Be brief."},{"role":"user","content":"Hi"},{"role":"user","content":"Go","name":"bob"}],"temperature":0.2,"max_tokens":300,"top_p":0.8,"frequency_penalty":0.1,"presence_penalty":0.3,"stop":["\u003C/tool_call\u003E"],"stream":false}""";
     private const string ReasoningResponse =
-        """{"Id":"gen-1","Model":"anthropic/claude-3.5-sonnet","Content":"Answer.","FinishReason":"Stop","Reasoning":null,"Usage":{"PromptTokens":12,"CompletionTokens":30,"TotalTokens":42,"ReasoningTokens":null,"EstimatedCostUsd":null},"CreatedAt":"2026-09-21T14:13:20Z","Metadata":null}""";
+        """{"Id":"gen-1","Model":"anthropic/claude-3.5-sonnet","Content":"Answer.","FinishReason":"Stop","Reasoning":null,"Usage":{"PromptTokens":12,"CompletionTokens":30,"TotalTokens":42,"ReasoningTokens":20,"EstimatedCostUsd":null},"CreatedAt":"2026-09-21T14:13:20Z","Metadata":null}""";
     private const string ReasoningStreamRequest =
         """{"model":"deepseek/deepseek-r1","messages":[{"role":"user","content":"Hello"}],"temperature":0.7,"max_tokens":4096,"stream":true}""";
     private const string ReasoningStreamChunks =
-        """[{"Id":"gen-2","ContentDelta":"","ReasoningDelta":null,"Index":0,"IsFinal":false,"FinishReason":null,"Usage":null},{"Id":"gen-2","ContentDelta":"Done.","ReasoningDelta":null,"Index":1,"IsFinal":true,"FinishReason":"Stop","Usage":null}]""";
+        """[{"Id":"gen-2","ContentDelta":"","ReasoningDelta":null,"Index":0,"IsFinal":false,"FinishReason":null,"Usage":null},{"Id":"gen-2","ContentDelta":"Done.","ReasoningDelta":null,"Index":1,"IsFinal":true,"FinishReason":"Stop","Usage":{"PromptTokens":4,"CompletionTokens":9,"TotalTokens":13,"ReasoningTokens":6,"EstimatedCostUsd":null}}]""";
     private const string PlainStreamRequest =
         """{"model":"anthropic/claude-3.5-sonnet","messages":[{"role":"user","content":"Hello"}],"temperature":0.7,"max_tokens":4096,"stream":true}""";
     private const string PlainStreamChunks =

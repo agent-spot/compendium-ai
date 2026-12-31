@@ -90,22 +90,14 @@ internal sealed class LiteLLMAIProvider : IAIProvider
 
         var apiRequest = MapToApiRequest(request, model, stream: true, responseSchema.Value);
 
-        var index = 0;
-        await foreach (var chunk in _httpClient.StreamChatCompletionAsync(apiRequest, cancellationToken))
+        // LiteLLM sends the usage on one more chunk, after the finish reason.
+        var chunks = CompletionStreams.EndWithUsageAsync(
+            _httpClient.StreamChatCompletionAsync(apiRequest, cancellationToken),
+            (chunk, index) => Result.Success(MapToCompletionChunk(chunk, index)),
+            cancellationToken);
+        await foreach (var chunk in chunks)
         {
-            if (chunk.IsFailure)
-            {
-                yield return Result.Failure<CompletionChunk>(chunk.Error);
-                yield break;
-            }
-
-            var completionChunk = MapToCompletionChunk(chunk.Value, index++);
-            yield return Result.Success(completionChunk);
-
-            if (completionChunk.IsFinal)
-            {
-                yield break;
-            }
+            yield return chunk;
         }
     }
 
@@ -387,11 +379,7 @@ internal sealed class LiteLLMAIProvider : IAIProvider
             Model = apiResponse.Model,
             Content = content,
             FinishReason = MapFinishReason(choice?.FinishReason),
-            Usage = new UsageStats
-            {
-                PromptTokens = apiResponse.Usage?.PromptTokens ?? 0,
-                CompletionTokens = apiResponse.Usage?.CompletionTokens ?? 0
-            },
+            Usage = MapUsage(apiResponse.Usage) ?? new UsageStats { PromptTokens = 0, CompletionTokens = 0 },
             CreatedAt = apiResponse.Created > 0
                 ? DateTimeOffset.FromUnixTimeSeconds(apiResponse.Created).UtcDateTime
                 : DateTime.UtcNow,
@@ -409,6 +397,17 @@ internal sealed class LiteLLMAIProvider : IAIProvider
             Latency: TimeSpan.Zero);
     }
 
+    /// <summary>
+    /// What LiteLLM's usage says beyond the counts: OpenAI's fields whatever the provider behind (it counts Anthropic's
+    /// cache in the prompt tokens too), and <c>cost</c> when that provider announces one, in a currency it does not name.
+    /// </summary>
+    private static readonly UsagePaths ReportedUsage = UsagePaths.OpenAI with { Cost = "cost" };
+
+    private static UsageStats? MapUsage(LiteLLMUsage? usage) => usage is null
+        ? null
+        : ReportedUsage.Complete(
+            new UsageStats { PromptTokens = usage.PromptTokens, CompletionTokens = usage.CompletionTokens }, usage.More);
+
     private static CompletionChunk MapToCompletionChunk(LiteLLMStreamChunk chunk, int index)
     {
         var choice = chunk.Choices.FirstOrDefault();
@@ -421,13 +420,7 @@ internal sealed class LiteLLMAIProvider : IAIProvider
             Index = index,
             IsFinal = isFinal,
             FinishReason = isFinal ? MapFinishReason(choice?.FinishReason) : null,
-            Usage = chunk.Usage != null
-                ? new UsageStats
-                {
-                    PromptTokens = chunk.Usage.PromptTokens,
-                    CompletionTokens = chunk.Usage.CompletionTokens
-                }
-                : null
+            Usage = MapUsage(chunk.Usage)
         };
     }
 

@@ -108,30 +108,17 @@ internal sealed class AzureOpenAIProvider : IAIProvider
 
         var apiRequest = MapToApiRequest(request, stream: true, responseSchema.Value);
 
-        var index = 0;
-        await foreach (var chunk in _httpClient.StreamChatCompletionAsync(deployment, apiRequest, cancellationToken))
+        // Azure sends the usage on one more chunk, after the finish reason. A content-filter block emitted mid-stream
+        // surfaces as a failure.
+        var chunks = CompletionStreams.EndWithUsageAsync(
+            _httpClient.StreamChatCompletionAsync(deployment, apiRequest, cancellationToken),
+            (chunk, index) => TryMapStreamContentFilter(chunk) is { } filterError
+                ? Result.Failure<CompletionChunk>(filterError)
+                : Result.Success(MapToCompletionChunk(chunk, index)),
+            cancellationToken);
+        await foreach (var chunk in chunks)
         {
-            if (chunk.IsFailure)
-            {
-                yield return Result.Failure<CompletionChunk>(chunk.Error);
-                yield break;
-            }
-
-            // Surface a content-filter block emitted mid-stream as a failure.
-            var filterError = TryMapStreamContentFilter(chunk.Value);
-            if (filterError is not null)
-            {
-                yield return Result.Failure<CompletionChunk>(filterError);
-                yield break;
-            }
-
-            var completionChunk = MapToCompletionChunk(chunk.Value, index++);
-            yield return Result.Success(completionChunk);
-
-            if (completionChunk.IsFinal)
-            {
-                yield break;
-            }
+            yield return chunk;
         }
     }
 
@@ -529,11 +516,7 @@ internal sealed class AzureOpenAIProvider : IAIProvider
             Model = string.IsNullOrEmpty(apiResponse.Model) ? requestedModel : apiResponse.Model,
             Content = content,
             FinishReason = MapFinishReason(choice?.FinishReason),
-            Usage = new UsageStats
-            {
-                PromptTokens = apiResponse.Usage?.PromptTokens ?? 0,
-                CompletionTokens = apiResponse.Usage?.CompletionTokens ?? 0
-            },
+            Usage = MapUsage(apiResponse.Usage) ?? new UsageStats { PromptTokens = 0, CompletionTokens = 0 },
             CreatedAt = apiResponse.Created > 0
                 ? DateTimeOffset.FromUnixTimeSeconds(apiResponse.Created).UtcDateTime
                 : DateTime.UtcNow,
@@ -564,6 +547,11 @@ internal sealed class AzureOpenAIProvider : IAIProvider
             Latency: TimeSpan.Zero);
     }
 
+    private static UsageStats? MapUsage(AzureOpenAIUsage? usage) => usage is null
+        ? null
+        : UsagePaths.OpenAI.Complete(
+            new UsageStats { PromptTokens = usage.PromptTokens, CompletionTokens = usage.CompletionTokens }, usage.More);
+
     private static CompletionChunk MapToCompletionChunk(AzureOpenAIStreamChunk chunk, int index)
     {
         var choice = chunk.Choices.FirstOrDefault();
@@ -576,13 +564,7 @@ internal sealed class AzureOpenAIProvider : IAIProvider
             Index = index,
             IsFinal = isFinal,
             FinishReason = isFinal ? MapFinishReason(choice?.FinishReason) : null,
-            Usage = chunk.Usage != null
-                ? new UsageStats
-                {
-                    PromptTokens = chunk.Usage.PromptTokens,
-                    CompletionTokens = chunk.Usage.CompletionTokens
-                }
-                : null
+            Usage = MapUsage(chunk.Usage)
         };
     }
 

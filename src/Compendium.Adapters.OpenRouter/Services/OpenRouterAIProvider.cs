@@ -101,22 +101,14 @@ internal sealed class OpenRouterAIProvider : IAIProvider
             yield break;
         }
 
-        var index = 0;
-        await foreach (var chunk in _httpClient.CreateCompletionStreamAsync(apiRequest, cancellationToken))
+        // OpenRouter sends the usage on one more chunk, after the finish reason.
+        var chunks = CompletionStreams.EndWithUsageAsync(
+            _httpClient.CreateCompletionStreamAsync(apiRequest, cancellationToken),
+            (chunk, index) => Result.Success(MapToCompletionChunk(chunk, index)),
+            cancellationToken);
+        await foreach (var chunk in chunks)
         {
-            if (chunk.IsFailure)
-            {
-                yield return Result.Failure<CompletionChunk>(chunk.Error);
-                yield break;
-            }
-
-            var completionChunk = MapToCompletionChunk(chunk.Value, index++);
-            yield return Result.Success(completionChunk);
-
-            if (completionChunk.IsFinal)
-            {
-                yield break;
-            }
+            yield return chunk;
         }
     }
 
@@ -191,7 +183,7 @@ internal sealed class OpenRouterAIProvider : IAIProvider
 
             id = chunk.Value.Id;
             var choice = chunk.Value.Choices.FirstOrDefault();
-            var usage = MapGlmUsage(chunk.Value.Usage);
+            var usage = MapUsage(chunk.Value.Usage, chunk.Value.Provider);
             var finish = choice?.FinishReason;
             if (finish is not null && usage is null)
             {
@@ -300,7 +292,7 @@ internal sealed class OpenRouterAIProvider : IAIProvider
     private static CompletionResponse MapToGlmCompletionResponse(OpenRouterCompletionResponse apiResponse, ReasoningOptions? reasoning)
     {
         var choice = apiResponse.Choices.FirstOrDefault();
-        var usage = MapGlmUsage(apiResponse.Usage);
+        var usage = MapUsage(apiResponse.Usage, apiResponse.Provider);
 
         return new CompletionResponse
         {
@@ -344,7 +336,13 @@ internal sealed class OpenRouterAIProvider : IAIProvider
         return sb.Length == 0 ? null : sb.ToString();
     }
 
-    private static UsageStats? MapGlmUsage(OpenRouterUsage? usage)
+    /// <summary>
+    /// What OpenRouter's usage says beyond the counts (https://openrouter.ai/docs/use-cases/usage-accounting.md, read
+    /// 2026-12-31): the cache is a part of <c>prompt_tokens</c>, and <c>cost</c> is what the account is charged, in USD.
+    /// </summary>
+    private static readonly UsagePaths ReportedUsage = UsagePaths.OpenAI with { Cost = "cost", CostCurrency = "USD" };
+
+    private static UsageStats? MapUsage(OpenRouterUsage? usage, JsonElement? servedBy)
     {
         if (usage is null)
         {
@@ -358,12 +356,15 @@ internal sealed class OpenRouterAIProvider : IAIProvider
                 ? count
                 : null;
 
-        return new UsageStats
-        {
-            PromptTokens = usage.PromptTokens,
-            CompletionTokens = usage.CompletionTokens,
-            ReasoningTokens = reasoningTokens
-        };
+        return ReportedUsage.Complete(
+            new UsageStats
+            {
+                PromptTokens = usage.PromptTokens,
+                CompletionTokens = usage.CompletionTokens,
+                ReasoningTokens = reasoningTokens,
+                ServedBy = servedBy is { ValueKind: JsonValueKind.String } host ? host.GetString() : null
+            },
+            usage.More);
     }
 
     private static CompletionResponse MapToCompletionResponse(OpenRouterCompletionResponse apiResponse)
@@ -376,12 +377,7 @@ internal sealed class OpenRouterAIProvider : IAIProvider
             Model = apiResponse.Model,
             Content = choice?.Message?.Content ?? string.Empty,
             FinishReason = MapFinishReason(choice?.FinishReason),
-            Usage = new UsageStats
-            {
-                PromptTokens = apiResponse.Usage?.PromptTokens ?? 0,
-                CompletionTokens = apiResponse.Usage?.CompletionTokens ?? 0,
-                EstimatedCostUsd = null // OpenRouter provides this in a separate field
-            },
+            Usage = MapUsage(apiResponse.Usage, apiResponse.Provider) ?? new UsageStats { PromptTokens = 0, CompletionTokens = 0 },
             CreatedAt = DateTimeOffset.FromUnixTimeSeconds(apiResponse.Created).UtcDateTime
         };
     }
@@ -398,13 +394,7 @@ internal sealed class OpenRouterAIProvider : IAIProvider
             Index = index,
             IsFinal = isFinal,
             FinishReason = isFinal ? MapFinishReason(choice?.FinishReason) : null,
-            Usage = chunk.Usage != null
-                ? new UsageStats
-                {
-                    PromptTokens = chunk.Usage.PromptTokens,
-                    CompletionTokens = chunk.Usage.CompletionTokens
-                }
-                : null
+            Usage = MapUsage(chunk.Usage, chunk.Provider)
         };
     }
 

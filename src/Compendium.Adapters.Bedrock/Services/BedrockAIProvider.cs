@@ -440,14 +440,20 @@ internal sealed class BedrockAIProvider : IAIProvider
             Model = modelId,
             Content = text,
             FinishReason = MapStopReason(response.StopReason),
-            Usage = new UsageStats
-            {
-                PromptTokens = usage?.InputTokens ?? 0,
-                CompletionTokens = usage?.OutputTokens ?? 0,
-            },
+            Usage = MapUsage(usage),
             CreatedAt = DateTime.UtcNow,
         };
     }
+
+    /// <summary>The tokens of the cache come on top of <c>inputTokens</c>, which Converse counts without them.</summary>
+    private static UsageStats MapUsage(TokenUsage? usage) => new()
+    {
+        PromptTokens = usage?.InputTokens ?? 0,
+        CompletionTokens = usage?.OutputTokens ?? 0,
+        CacheReadTokens = usage?.CacheReadInputTokens,
+        CacheWriteTokens = usage?.CacheWriteInputTokens,
+        CacheCounting = usage?.CacheReadInputTokens is null && usage?.CacheWriteInputTokens is null ? null : CacheCounting.Apart,
+    };
 
     private static string ExtractText(BedrockMessage? message)
     {
@@ -572,11 +578,7 @@ internal sealed class BedrockAIProvider : IAIProvider
                     break;
 
                 case ConverseStreamMetadataEvent meta when meta.Usage is { } usage:
-                    aggregatedUsage = new UsageStats
-                    {
-                        PromptTokens = usage.InputTokens ?? 0,
-                        CompletionTokens = usage.OutputTokens ?? 0,
-                    };
+                    aggregatedUsage = MapUsage(usage);
                     break;
             }
         }

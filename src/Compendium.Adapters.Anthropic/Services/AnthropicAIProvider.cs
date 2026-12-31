@@ -137,11 +137,7 @@ internal sealed class AnthropicAIProvider : IAIProvider
                     if (streamEvent.Message is { } start)
                     {
                         messageId = start.Id;
-                        aggregatedUsage = start.Usage is null ? null : new UsageStats
-                        {
-                            PromptTokens = start.Usage.InputTokens,
-                            CompletionTokens = start.Usage.OutputTokens,
-                        };
+                        aggregatedUsage = start.Usage is null ? null : MapUsage(start.Usage);
                     }
 
                     break;
@@ -181,11 +177,15 @@ internal sealed class AnthropicAIProvider : IAIProvider
                 case "message_delta":
                     if (streamEvent.Usage is { } messageDeltaUsage)
                     {
-                        aggregatedUsage = new UsageStats
-                        {
-                            PromptTokens = aggregatedUsage?.PromptTokens ?? 0,
-                            CompletionTokens = messageDeltaUsage.OutputTokens,
-                        };
+                        // The cache counts of message_start stand; a message_delta that repeats them has the last word.
+                        aggregatedUsage = CountCache(
+                            new UsageStats
+                            {
+                                PromptTokens = aggregatedUsage?.PromptTokens ?? 0,
+                                CompletionTokens = messageDeltaUsage.OutputTokens,
+                            },
+                            messageDeltaUsage.CacheReadInputTokens ?? aggregatedUsage?.CacheReadTokens,
+                            messageDeltaUsage.CacheCreationInputTokens ?? aggregatedUsage?.CacheWriteTokens);
                     }
 
                     if (streamEvent.Delta?.StopReason is { } stopReason)
@@ -493,14 +493,23 @@ internal sealed class AnthropicAIProvider : IAIProvider
             Content = text,
             Reasoning = surfaceReasoning && thinking.Length > 0 ? thinking : null,
             FinishReason = MapStopReason(apiResponse.StopReason),
-            Usage = new UsageStats
-            {
-                PromptTokens = apiResponse.Usage?.InputTokens ?? 0,
-                CompletionTokens = apiResponse.Usage?.OutputTokens ?? 0,
-            },
+            Usage = MapUsage(apiResponse.Usage),
             CreatedAt = DateTime.UtcNow,
         };
     }
+
+    private static UsageStats MapUsage(AnthropicUsage? usage) => CountCache(
+        new UsageStats { PromptTokens = usage?.InputTokens ?? 0, CompletionTokens = usage?.OutputTokens ?? 0 },
+        usage?.CacheReadInputTokens,
+        usage?.CacheCreationInputTokens);
+
+    /// <summary>The tokens of the cache, which Anthropic leaves out of <c>input_tokens</c>.</summary>
+    private static UsageStats CountCache(UsageStats usage, int? read, int? written) => usage with
+    {
+        CacheReadTokens = read,
+        CacheWriteTokens = written,
+        CacheCounting = read is null && written is null ? null : CacheCounting.Apart,
+    };
 
     private static string ExtractText(IReadOnlyList<AnthropicContentBlock> blocks)
     {

@@ -14,6 +14,30 @@ follow the `v*` tags. Earlier versions are described in the generated notes of t
 
 ### Added
 
+- **The whole usage of a call, and what a model costs and accepts.** All additive and optional in
+  `Compendium.Abstractions.AI`; `null` always means unknown, never zero nor "no". `UsageStats` gains `CacheReadTokens`,
+  `CacheWriteTokens`, `CacheCounting` (`Included` in `PromptTokens`, as OpenAI and Gemini count, or `Apart` from them, as
+  Anthropic and Bedrock do), `ReportedCost` with `ReportedCostCurrency` (what the provider announces, where
+  `EstimatedCostUsd` is computed) and `ServedBy` (the host behind a router). `AIModel` gains
+  `PricingCacheReadPerMillion`, `PricingCacheWritePerMillion`, `PricingCurrency`, `PricingTiers` (`ModelPriceTier`, for
+  the long contexts), `Classes`, `Parameters` (`ModelParameters.Accepts`: yes, no, or unknown) and `RetiresOn`. The new
+  properties are left out of JSON when `null`. `UsagePaths` reads a usage by path, `CompletionStreams.EndWithUsageAsync`
+  gives the final chunk the usage that comes after it.
+  The Anthropic, AzureOpenAI, Bedrock, DeepSeek, Gemini, HuggingFace, LiteLLM, Mercury, Mistral, OpenAI, OpenRouter and
+  ZAi adapters fill the cache counts from their answers, whole and streamed; OpenRouter also fills the cost, the host
+  and, for every model, the reasoning tokens. **No request changes.** In a stream, the OpenAI, AzureOpenAI, LiteLLM and
+  OpenRouter adapters now hold the final chunk until the usage sent after it is read: it was dropped before. (PFD-03)
+- **Compendium.Adapters.OpenAICompatible (new package): one adapter for the providers that speak the OpenAI Chat
+  Completions format, described by its options alone.** `AddCompendiumOpenAICompatible(IConfiguration |
+  Action<OpenAICompatibleOptions>)` registers it (`OpenAICompatible` section, bindable from a flat map of settings,
+  validated on start): address, routes, authentication and headers, parameter names, reasoning efforts, constants of the
+  body, what is known of each model, paths of the usage, meaning of the HTTP statuses, and how the list of models is read
+  (paths, equalities, tables of values, units and dates; no expression). It does responses, streams, native tools,
+  structured output, reasoning, embeddings and the list of models, and the GLM dialect when it is named. The names and
+  paths default to OpenAI's, and the same request is then the same bytes as the OpenAI adapter's. A parameter is left
+  out only when the model's list is whole and does not name it; tools are refused before the call only for a model known
+  not to call them; a price that could be read in two ways is refused, not guessed. A completion is never sent twice.
+  No existing adapter moves to it. (PFD-03)
 - **Images and PDFs the model reads itself: `Message.Parts`.** `Compendium.Abstractions.AI` gains `ContentPart`
   (`TextPart`, `ImagePart(MediaType, Bytes?, Url?)`, `DocumentPart(MediaType, Bytes)`, JSON with a `type`
   discriminator), `Message.Parts` (read on a user message, after `Content`; `null` by default and left out of JSON),

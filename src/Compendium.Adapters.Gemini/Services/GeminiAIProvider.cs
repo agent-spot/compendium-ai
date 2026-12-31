@@ -522,11 +522,7 @@ internal sealed partial class GeminiAIProvider : IAIProvider
             Model = apiResponse.ModelVersion ?? model,
             Content = content,
             FinishReason = MapFinishReason(candidate?.FinishReason, toolCalls.Count > 0),
-            Usage = new UsageStats
-            {
-                PromptTokens = apiResponse.UsageMetadata?.PromptTokenCount ?? 0,
-                CompletionTokens = apiResponse.UsageMetadata?.CandidatesTokenCount ?? 0
-            },
+            Usage = MapUsage(apiResponse.UsageMetadata) ?? new UsageStats { PromptTokens = 0, CompletionTokens = 0 },
             CreatedAt = DateTime.UtcNow,
             Metadata = metadata
         };
@@ -549,15 +545,21 @@ internal sealed partial class GeminiAIProvider : IAIProvider
             Index = index,
             IsFinal = isFinal,
             FinishReason = isFinal ? MapFinishReason(candidate?.FinishReason, toolCalls.Count > 0) : null,
-            Usage = chunk.UsageMetadata != null
-                ? new UsageStats
-                {
-                    PromptTokens = chunk.UsageMetadata.PromptTokenCount,
-                    CompletionTokens = chunk.UsageMetadata.CandidatesTokenCount
-                }
-                : null
+            Usage = MapUsage(chunk.UsageMetadata)
         };
     }
+
+    /// <summary>
+    /// The tokens read from the cache are a part of <c>promptTokenCount</c>. <c>thoughtsTokenCount</c> is not passed on:
+    /// Gemini leaves it out of <c>candidatesTokenCount</c>, where <see cref="UsageStats.ReasoningTokens"/> are counted in
+    /// the completion.
+    /// </summary>
+    private static readonly UsagePaths ReportedUsage = new() { CacheRead = "cachedContentTokenCount" };
+
+    private static UsageStats? MapUsage(GeminiUsageMetadata? usage) => usage is null
+        ? null
+        : ReportedUsage.Complete(
+            new UsageStats { PromptTokens = usage.PromptTokenCount, CompletionTokens = usage.CandidatesTokenCount }, usage.More);
 
     private static List<AgentToolInvocation> ExtractToolCalls(GeminiContent? content)
     {

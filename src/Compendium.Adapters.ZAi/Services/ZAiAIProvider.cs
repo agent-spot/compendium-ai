@@ -366,11 +366,13 @@ internal sealed class ZAiAIProvider : IAIProvider
                 ? count
                 : null;
 
-        return new UsageStats
-        {
-            PromptTokens = usage.PromptTokens,
-            CompletionTokens = usage.CompletionTokens,
-            ReasoningTokens = reasoningTokens
-        };
+        return UsagePaths.OpenAI.Complete(
+            new UsageStats
+            {
+                PromptTokens = usage.PromptTokens,
+                CompletionTokens = usage.CompletionTokens,
+                ReasoningTokens = reasoningTokens
+            },
+            usage.More);
     }
 }
