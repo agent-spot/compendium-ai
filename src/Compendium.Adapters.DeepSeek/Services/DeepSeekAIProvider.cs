@@ -293,11 +293,7 @@ internal sealed class DeepSeekAIProvider : IAIProvider
             Content = content,
             Reasoning = surfaceReasoning && !string.IsNullOrEmpty(reasoning) ? reasoning : null,
             FinishReason = MapFinishReason(choice?.FinishReason),
-            Usage = new UsageStats
-            {
-                PromptTokens = apiResponse.Usage?.PromptTokens ?? 0,
-                CompletionTokens = apiResponse.Usage?.CompletionTokens ?? 0
-            },
+            Usage = MapUsage(apiResponse.Usage) ?? new UsageStats { PromptTokens = 0, CompletionTokens = 0 },
             CreatedAt = apiResponse.Created > 0
                 ? DateTimeOffset.FromUnixTimeSeconds(apiResponse.Created).UtcDateTime
                 : DateTime.UtcNow,
@@ -314,6 +310,16 @@ internal sealed class DeepSeekAIProvider : IAIProvider
             IsError: false,
             Latency: TimeSpan.Zero);
     }
+
+    /// <summary>
+    /// DeepSeek's own name for the tokens read from the cache, a part of <c>prompt_tokens</c>; it announces no write.
+    /// </summary>
+    private static readonly UsagePaths ReportedUsage = UsagePaths.OpenAI with { CacheRead = "prompt_cache_hit_tokens", CacheWrite = null };
+
+    private static UsageStats? MapUsage(DeepSeekUsage? usage) => usage is null
+        ? null
+        : ReportedUsage.Complete(
+            new UsageStats { PromptTokens = usage.PromptTokens, CompletionTokens = usage.CompletionTokens }, usage.More);
 
     private CompletionChunk? MapToCompletionChunk(DeepSeekStreamChunk chunk, int index, bool surfaceReasoning)
     {
@@ -351,13 +357,7 @@ internal sealed class DeepSeekAIProvider : IAIProvider
             Index = index,
             IsFinal = isFinal,
             FinishReason = isFinal ? MapFinishReason(choice?.FinishReason) : null,
-            Usage = chunk.Usage != null
-                ? new UsageStats
-                {
-                    PromptTokens = chunk.Usage.PromptTokens,
-                    CompletionTokens = chunk.Usage.CompletionTokens
-                }
-                : null
+            Usage = MapUsage(chunk.Usage)
         };
     }
 

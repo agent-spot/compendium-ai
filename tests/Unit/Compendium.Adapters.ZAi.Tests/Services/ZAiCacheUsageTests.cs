@@ -1,0 +1,69 @@
+// -----------------------------------------------------------------------
+// <copyright file="ZAiCacheUsageTests.cs" company="Sassy Solutions">
+//     Copyright (c) 2026 Sassy Solutions. Licensed under the MIT License.
+//     See LICENSE in the project root for license information.
+// </copyright>
+// -----------------------------------------------------------------------
+
+using Compendium.Adapters.ZAi.Tests.TestSupport;
+
+namespace Compendium.Adapters.ZAi.Tests.Services;
+
+/// <summary>
+/// Z.ai uses the field of OpenAI, on the chunk that finishes the stream.
+/// </summary>
+public class ZAiCacheUsageTests
+{
+    private const string Answer =
+        """
+        {"id":"c1","object":"chat.completion","created":1,"model":"m","choices":[{"index":0,"message":{"role":"assistant","content":"Hi"},"finish_reason":"stop"}],"usage":{"prompt_tokens":2006,"completion_tokens":300,"total_tokens":2306,"prompt_tokens_details":{"cached_tokens":1920}}}
+        """;
+
+    private const string Stream =
+        """
+        data: {"id":"c1","object":"chat.completion.chunk","created":1,"model":"m","choices":[{"index":0,"delta":{"role":"assistant","content":"Hi"},"finish_reason":null}]}
+
+        data: {"id":"c1","object":"chat.completion.chunk","created":1,"model":"m","choices":[{"index":0,"delta":{},"finish_reason":"stop"}],"usage":{"prompt_tokens":2006,"completion_tokens":300,"total_tokens":2306,"prompt_tokens_details":{"cached_tokens":1920}}}
+
+        data: [DONE]
+
+
+        """;
+
+    private static readonly UsageStats Expected = new()
+    {
+        PromptTokens = 2006,
+        CompletionTokens = 300,
+        CacheReadTokens = 1920,
+        CacheCounting = CacheCounting.Included,
+    };
+
+    [Fact]
+    public async Task CompleteAsync_ReadsTheWholeUsage()
+    {
+        var (sut, _, _) = TestFactories.Replying("application/json", Answer);
+
+        var result = await sut.CompleteAsync(TestFactories.Request());
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Usage.Should().Be(Expected);
+    }
+
+    [Fact]
+    public async Task StreamCompleteAsync_EndsWithTheWholeUsage()
+    {
+        var (sut, _, _) = TestFactories.Replying("text/event-stream", Stream);
+
+        var chunks = new List<CompletionChunk>();
+        await foreach (var chunk in sut.StreamCompleteAsync(TestFactories.Request()))
+        {
+            chunk.IsSuccess.Should().BeTrue();
+            chunks.Add(chunk.Value);
+        }
+
+        string.Concat(chunks.Select(c => c.ContentDelta)).Should().Be("Hi");
+        chunks.Count(c => c.IsFinal).Should().Be(1);
+        chunks[^1].IsFinal.Should().BeTrue();
+        chunks[^1].Usage.Should().Be(Expected);
+    }
+}

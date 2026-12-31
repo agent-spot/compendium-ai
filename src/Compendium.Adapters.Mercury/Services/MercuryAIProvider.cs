@@ -213,15 +213,15 @@ internal sealed class MercuryAIProvider : IAIProvider
             Model = apiResponse.Model,
             Content = choice?.Message?.Content ?? string.Empty,
             FinishReason = MapFinishReason(choice?.FinishReason),
-            Usage = new UsageStats
-            {
-                PromptTokens = apiResponse.Usage?.PromptTokens ?? 0,
-                CompletionTokens = apiResponse.Usage?.CompletionTokens ?? 0,
-                EstimatedCostUsd = null,
-            },
+            Usage = MapUsage(apiResponse.Usage) ?? new UsageStats { PromptTokens = 0, CompletionTokens = 0 },
             CreatedAt = DateTimeOffset.FromUnixTimeSeconds(apiResponse.Created).UtcDateTime,
         };
     }
+
+    private static UsageStats? MapUsage(MercuryUsage? usage) => usage is null
+        ? null
+        : UsagePaths.OpenAI.Complete(
+            new UsageStats { PromptTokens = usage.PromptTokens, CompletionTokens = usage.CompletionTokens }, usage.More);
 
     private static CompletionChunk MapToCompletionChunk(MercuryStreamChunk chunk, int index)
     {
@@ -235,13 +235,7 @@ internal sealed class MercuryAIProvider : IAIProvider
             Index = index,
             IsFinal = isFinal,
             FinishReason = isFinal ? MapFinishReason(choice?.FinishReason) : null,
-            Usage = chunk.Usage != null
-                ? new UsageStats
-                {
-                    PromptTokens = chunk.Usage.PromptTokens,
-                    CompletionTokens = chunk.Usage.CompletionTokens,
-                }
-                : null,
+            Usage = MapUsage(chunk.Usage),
         };
     }
 

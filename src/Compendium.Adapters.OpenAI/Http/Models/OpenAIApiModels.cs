@@ -214,6 +214,10 @@ internal sealed class OpenAIUsage
 
     [JsonPropertyName("completion_tokens_details")]
     public OpenAICompletionTokensDetails? CompletionTokensDetails { get; set; }
+
+    /// <summary>What the usage says beyond the counts, read by <see cref="UsagePaths"/>; raw JSON.</summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement>? More { get; set; }
 }
 
 /// <summary>How the completion tokens split: <c>reasoning_tokens</c> on the reasoning models.</summary>

@@ -28,10 +28,11 @@ repository, so a change to the abstraction and its adapters ships as **one atomi
 | `Compendium.Adapters.Mistral` | Mistral "la Plateforme" — EU-hosted chat, streaming, embeddings. |
 | `Compendium.Adapters.Ollama` | Local-LLM inference via the Ollama HTTP API. |
 | `Compendium.Adapters.OpenAI` | OpenAI direct API — chat, streaming, embeddings, tools. |
+| `Compendium.Adapters.OpenAICompatible` | Any provider that speaks the OpenAI Chat Completions format, described by options alone: address, routes, authentication, parameter names, usage paths, errors, model list. |
 | `Compendium.Adapters.OpenRouter` | OpenRouter — unified access to 100+ hosted models. |
 | `Compendium.Adapters.ZeroEntropy` | ZeroEntropy's rerank API (`/v1/models/rerank`, zerank models) — an `IReranker`, batched by count and by request bytes. |
 | `Compendium.Adapters.ZAi` | Z.ai direct API (OpenAI-compatible) — the GLM models: reasoning, streaming, native tools. |
-| `Compendium.Adapters.ZAi.Glm` | The GLM dialect — no HTTP: GLM ids whatever the host's prefix, effort scale, `max_tokens` room for the reasoning, the reasoning kept apart. Used by the Z.ai, Mistral and OpenRouter adapters ([ADR-0001](docs/adr/0001-glm-dialect.md)). |
+| `Compendium.Adapters.ZAi.Glm` | The GLM dialect — no HTTP: GLM ids whatever the host's prefix, effort scale, `max_tokens` room for the reasoning, the reasoning kept apart. Used by the Z.ai, Mistral, OpenRouter and OpenAI-compatible adapters ([ADR-0001](docs/adr/0001-glm-dialect.md)). |
 
 Package IDs are unchanged from their source repositories — consumers only bump the version.
 

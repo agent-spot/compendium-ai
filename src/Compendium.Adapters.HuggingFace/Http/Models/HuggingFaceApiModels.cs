@@ -163,6 +163,10 @@ internal sealed class HuggingFaceUsage
 
     [JsonPropertyName("total_tokens")]
     public int TotalTokens { get; set; }
+
+    /// <summary>What the usage says beyond the counts, read by <see cref="UsagePaths"/>; raw JSON.</summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement>? More { get; set; }
 }
 
 internal sealed class HuggingFaceStreamChunk

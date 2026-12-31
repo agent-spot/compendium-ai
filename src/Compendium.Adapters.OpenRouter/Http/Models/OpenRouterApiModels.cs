@@ -110,6 +110,10 @@ internal sealed class OpenRouterCompletionResponse
 
     [JsonPropertyName("usage")]
     public OpenRouterUsage? Usage { get; set; }
+
+    /// <summary>The host OpenRouter routed the call to; raw JSON.</summary>
+    [JsonPropertyName("provider")]
+    public JsonElement? Provider { get; set; }
 }
 
 /// <summary>
@@ -164,9 +168,13 @@ internal sealed class OpenRouterUsage
     [JsonPropertyName("total_tokens")]
     public int TotalTokens { get; set; }
 
-    /// <summary><c>completion_tokens_details</c> (<c>reasoning_tokens</c>), read for a GLM model only; raw JSON.</summary>
+    /// <summary><c>completion_tokens_details</c> (<c>reasoning_tokens</c>); raw JSON.</summary>
     [JsonPropertyName("completion_tokens_details")]
     public JsonElement? CompletionTokensDetails { get; set; }
+
+    /// <summary>What the usage says beyond the counts, read by <see cref="UsagePaths"/>; raw JSON.</summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement>? More { get; set; }
 }
 
 /// <summary>
@@ -185,6 +193,10 @@ internal sealed class OpenRouterStreamChunk
 
     [JsonPropertyName("usage")]
     public OpenRouterUsage? Usage { get; set; }
+
+    /// <summary>The host OpenRouter routed the call to; raw JSON.</summary>
+    [JsonPropertyName("provider")]
+    public JsonElement? Provider { get; set; }
 }
 
 /// <summary>

@@ -196,6 +196,10 @@ internal sealed class ZAiUsage
     /// </summary>
     [JsonPropertyName("completion_tokens_details")]
     public JsonElement? CompletionTokensDetails { get; set; }
+
+    /// <summary>What the usage says beyond the counts, read by <see cref="UsagePaths"/>; raw JSON.</summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement>? More { get; set; }
 }
 
 /// <summary>A Z.ai SSE chunk; <c>usage</c> only on the last one (https://docs.z.ai/guides/capabilities/streaming.md).</summary>

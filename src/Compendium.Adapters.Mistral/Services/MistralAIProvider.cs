@@ -722,11 +722,7 @@ internal sealed class MistralAIProvider : IAIProvider
                 ? GlmDialect.Surface(reasoning, reasoningOptions)
                 : surfaceReasoning && reasoning.Length > 0 ? reasoning : null,
             FinishReason = glm ? GlmDialect.MapFinishReason(choice?.FinishReason) : MapFinishReason(choice?.FinishReason),
-            Usage = new UsageStats
-            {
-                PromptTokens = apiResponse.Usage?.PromptTokens ?? 0,
-                CompletionTokens = apiResponse.Usage?.CompletionTokens ?? 0
-            },
+            Usage = MapUsage(apiResponse.Usage) ?? new UsageStats { PromptTokens = 0, CompletionTokens = 0 },
             ToolCalls = message?.ToolCalls is { Count: > 0 } calls
                 ? calls.Select((call, position) => MapToToolCall(call, apiResponse.Id, position)).ToList()
                 : null,
@@ -868,6 +864,11 @@ internal sealed class MistralAIProvider : IAIProvider
             Latency: TimeSpan.Zero);
     }
 
+    private static UsageStats? MapUsage(MistralUsage? usage) => usage is null
+        ? null
+        : UsagePaths.OpenAI.Complete(
+            new UsageStats { PromptTokens = usage.PromptTokens, CompletionTokens = usage.CompletionTokens }, usage.More);
+
     private static CompletionChunk MapToCompletionChunk(MistralStreamChunk chunk, int index, bool surfaceReasoning, bool untypedTextIsAnswer)
     {
         var choice = chunk.Choices.FirstOrDefault();
@@ -883,13 +884,7 @@ internal sealed class MistralAIProvider : IAIProvider
             Index = index,
             IsFinal = isFinal,
             FinishReason = isFinal ? MapFinishReason(choice?.FinishReason) : null,
-            Usage = chunk.Usage != null
-                ? new UsageStats
-                {
-                    PromptTokens = chunk.Usage.PromptTokens,
-                    CompletionTokens = chunk.Usage.CompletionTokens
-                }
-                : null
+            Usage = MapUsage(chunk.Usage)
         };
     }
 
@@ -901,13 +896,7 @@ internal sealed class MistralAIProvider : IAIProvider
     {
         var choice = chunk.Choices.FirstOrDefault();
         var (content, thinking) = SplitDelta(choice?.Delta?.Content, untypedTextIsAnswer: true);
-        var usage = chunk.Usage != null
-            ? new UsageStats
-            {
-                PromptTokens = chunk.Usage.PromptTokens,
-                CompletionTokens = chunk.Usage.CompletionTokens
-            }
-            : null;
+        var usage = MapUsage(chunk.Usage);
         return GlmDialect.Chunk(chunk.Id, index, content, thinking, choice?.FinishReason, usage, reasoning);
     }
 
