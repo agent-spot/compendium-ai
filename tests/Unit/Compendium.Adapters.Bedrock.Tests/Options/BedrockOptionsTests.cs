@@ -20,7 +20,7 @@ public class BedrockOptionsTests
         opts.EmbeddingModelId.Should().Be(BedrockOptions.DefaultTitanEmbedTextV2ModelId);
         opts.DefaultMaxTokens.Should().Be(4096);
         opts.Timeout.Should().Be(TimeSpan.FromSeconds(120));
-        opts.MaxRetries.Should().Be(3);
+        opts.MaxRetries.Should().Be(0);
         opts.Region.Should().BeEmpty();
         opts.AccessKey.Should().BeNull();
         opts.SecretKey.Should().BeNull();

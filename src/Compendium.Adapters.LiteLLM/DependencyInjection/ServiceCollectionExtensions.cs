@@ -49,12 +49,9 @@ public static class ServiceCollectionExtensions
 
     private static IServiceCollection AddCompendiumLiteLLMCore(this IServiceCollection services)
     {
-        services.AddHttpClient<LiteLLMHttpClient>((sp, client) =>
-        {
-            var options = sp.GetRequiredService<IOptions<LiteLLMOptions>>().Value;
-            client.Timeout = TimeSpan.FromSeconds(options.TimeoutSeconds);
-        })
-        .AddStandardResilienceHandler();
+        services.AddHttpClient<LiteLLMHttpClient>()
+            .RefuseRedirects()
+            .AddProviderResilience(sp => sp.GetRequiredService<IOptions<LiteLLMOptions>>().Value.TimeoutSeconds);
 
         services.AddSingleton<LiteLLMAIProvider>();
         services.AddSingleton<IAIProvider>(sp => sp.GetRequiredService<LiteLLMAIProvider>());

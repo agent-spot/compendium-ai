@@ -49,12 +49,9 @@ public static class ServiceCollectionExtensions
 
     private static IServiceCollection AddCompendiumMistralCore(this IServiceCollection services)
     {
-        services.AddHttpClient<MistralHttpClient>((sp, client) =>
-        {
-            var options = sp.GetRequiredService<IOptions<MistralOptions>>().Value;
-            client.Timeout = TimeSpan.FromSeconds(options.TimeoutSeconds);
-        })
-        .AddStandardResilienceHandler();
+        services.AddHttpClient<MistralHttpClient>()
+            .RefuseRedirects()
+            .AddProviderResilience(sp => sp.GetRequiredService<IOptions<MistralOptions>>().Value.TimeoutSeconds);
 
         services.AddSingleton<MistralAIProvider>();
         services.AddSingleton<IAIProvider>(sp => sp.GetRequiredService<MistralAIProvider>());

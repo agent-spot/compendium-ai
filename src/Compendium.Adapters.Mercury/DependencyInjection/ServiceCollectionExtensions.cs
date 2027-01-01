@@ -58,12 +58,9 @@ public static class ServiceCollectionExtensions
 
     private static IServiceCollection AddCompendiumMercuryCore(this IServiceCollection services)
     {
-        services.AddHttpClient<MercuryHttpClient>((sp, client) =>
-            {
-                var options = sp.GetRequiredService<IOptions<MercuryOptions>>().Value;
-                client.Timeout = TimeSpan.FromSeconds(options.TimeoutSeconds);
-            })
-            .AddStandardResilienceHandler();
+        services.AddHttpClient<MercuryHttpClient>()
+            .RefuseRedirects()
+            .AddProviderResilience(sp => sp.GetRequiredService<IOptions<MercuryOptions>>().Value.TimeoutSeconds);
 
         services.AddSingleton<MercuryAIProvider>();
         services.AddSingleton<IAIProvider>(sp => sp.GetRequiredService<MercuryAIProvider>());

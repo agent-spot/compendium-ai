@@ -59,7 +59,7 @@ services.AddCompendiumMistral(builder.Configuration);
 }
 ```
 
-The standard resilience pipeline (`AddStandardResilienceHandler`) is applied automatically; tune retry / timeout behaviour by configuring `MistralOptions.TimeoutSeconds` and `RetryAttempts`.
+The standard resilience pipeline is applied automatically. `MistralOptions.TimeoutSeconds` ends a call, to the last byte of an answer read whole; a stream has it until it begins. A completion is never sent again, on a 429 or a 503 either: handle `AI.RateLimitExceeded`.
 
 ## Model catalog
 
@@ -320,7 +320,7 @@ Mistral returns two error envelope shapes and the adapter parses both:
 
 - [ ] **EU region**: `https://api.mistral.ai` resolves to a French (eu-west) endpoint by default — TLS handled by the runtime. Document this in your tenant DPA.
 - [ ] **API key rotation**: store `Mistral:ApiKey` in your Compendium secret store; rotate quarterly. Mistral supports listing+revoking keys via the platform UI.
-- [ ] **Resilience**: `AddStandardResilienceHandler` covers retries, jitter, and total-attempts budget. Increase `TimeoutSeconds` only after confirming Mistral isn't rate-limiting you.
+- [ ] **Resilience**: a completion is never sent again; retry a 429 yourself if you can pay for it twice. Increase `TimeoutSeconds` only after confirming Mistral isn't rate-limiting you.
 - [ ] **PII**: leave `EnableLogging = false` in production unless debugging a specific tenant under a DPA carve-out.
 - [ ] **Pricing**: `mistral-large-latest` is the priciest tier — gate it behind a tenant feature flag and fall back to `mistral-small-latest` for non-premium workloads.
 

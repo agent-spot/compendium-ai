@@ -8,6 +8,7 @@
 using Amazon;
 using Amazon.BedrockRuntime;
 using Amazon.Runtime;
+using Compendium.Adapters.Bedrock.Http;
 using Compendium.Adapters.Bedrock.Options;
 using Compendium.Adapters.Bedrock.Services;
 using Microsoft.Extensions.Configuration;
@@ -92,6 +93,11 @@ public static class ServiceCollectionExtensions
             RegionEndpoint = RegionEndpoint.GetBySystemName(opt.Region),
             Timeout = opt.Timeout,
             MaxErrorRetry = opt.MaxRetries,
+
+            // Counted apart by the SDK, and ten by default.
+            MaxStaleConnectionRetries = opt.MaxRetries,
+
+            HttpClientFactory = new BedrockHttpClientFactory(),
         };
 
         if (!string.IsNullOrWhiteSpace(opt.AccessKey) && !string.IsNullOrWhiteSpace(opt.SecretKey))

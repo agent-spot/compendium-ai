@@ -57,18 +57,7 @@ public static class ServiceCollectionExtensions
         var client = services.AddHttpClient<OpenAICompatibleHttpClient>(http => http.Timeout = Timeout.InfiniteTimeSpan);
 
         // A redirect followed would take the key, the headers and the conversation to an address the options do not name.
-        client.ConfigurePrimaryHttpMessageHandler((handler, _) =>
-        {
-            switch (handler)
-            {
-                case SocketsHttpHandler sockets:
-                    sockets.AllowAutoRedirect = false;
-                    break;
-                case HttpClientHandler http:
-                    http.AllowAutoRedirect = false;
-                    break;
-            }
-        });
+        client.RefuseRedirects();
         client.AddStandardResilienceHandler().Configure((resilience, sp) =>
         {
             // The handler's own ten seconds per attempt would cut a long answer, whatever the options say.

@@ -51,12 +51,9 @@ public static class ServiceCollectionExtensions
     private static IServiceCollection AddOpenRouterCore(this IServiceCollection services)
     {
         // Register HTTP client with resilience
-        services.AddHttpClient<OpenRouterHttpClient>((sp, client) =>
-        {
-            var options = sp.GetRequiredService<IOptions<OpenRouterOptions>>().Value;
-            client.Timeout = TimeSpan.FromSeconds(options.TimeoutSeconds);
-        })
-        .AddStandardResilienceHandler();
+        services.AddHttpClient<OpenRouterHttpClient>()
+            .RefuseRedirects()
+            .AddProviderResilience(sp => sp.GetRequiredService<IOptions<OpenRouterOptions>>().Value.TimeoutSeconds);
 
         // Register services
         services.AddSingleton<OpenRouterAIProvider>();

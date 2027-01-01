@@ -49,19 +49,9 @@ public static class ServiceCollectionExtensions
 
     private static IServiceCollection AddCompendiumDeepSeekCore(this IServiceCollection services)
     {
-        services.AddHttpClient<DeepSeekHttpClient>((sp, client) =>
-        {
-            var options = sp.GetRequiredService<IOptions<DeepSeekOptions>>().Value;
-            client.Timeout = TimeSpan.FromSeconds(options.TimeoutSeconds);
-        })
-        .AddStandardResilienceHandler(o =>
-        {
-            // DeepSeek reasoner traces can run for several minutes; stretch the per-attempt and
-            // total timeouts so we don't cancel mid-thinking. Retries/circuit-breaker stay default.
-            o.AttemptTimeout.Timeout = TimeSpan.FromSeconds(180);
-            o.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(600);
-            o.CircuitBreaker.SamplingDuration = TimeSpan.FromSeconds(360);
-        });
+        services.AddHttpClient<DeepSeekHttpClient>()
+            .RefuseRedirects()
+            .AddProviderResilience(sp => sp.GetRequiredService<IOptions<DeepSeekOptions>>().Value.TimeoutSeconds);
 
         services.AddSingleton<DeepSeekAIProvider>();
         services.AddSingleton<IAIProvider>(sp => sp.GetRequiredService<DeepSeekAIProvider>());

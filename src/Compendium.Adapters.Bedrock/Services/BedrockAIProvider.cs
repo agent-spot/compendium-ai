@@ -8,6 +8,7 @@
 using System.Text;
 using Amazon.BedrockRuntime;
 using Amazon.BedrockRuntime.Model;
+using Amazon.Runtime;
 using Amazon.Runtime.EventStreams;
 using Compendium.Adapters.Bedrock.Options;
 using BedrockMessage = Amazon.BedrockRuntime.Model.Message;
@@ -99,12 +100,12 @@ internal sealed class BedrockAIProvider : IAIProvider
 
         try
         {
-            var response = await _client.ConverseAsync(converseRequest, cancellationToken)
-                .ConfigureAwait(false);
+            var response = NotRedirected(await _client.ConverseAsync(converseRequest, cancellationToken)
+                .ConfigureAwait(false));
 
             return Result.Success(MapResponse(response, modelId));
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
         }
@@ -112,6 +113,11 @@ internal sealed class BedrockAIProvider : IAIProvider
         {
             _logger.LogWarning(ex, "Bedrock Converse failed (status {Status}, code {Code})", ex.StatusCode, ex.ErrorCode);
             return Result.Failure<CompletionResponse>(BedrockErrorMapping.Map(ex, modelId));
+        }
+        catch (Exception ex) when (BedrockErrorMapping.MapCut(ex, _options.Timeout) is { } cut)
+        {
+            _logger.LogWarning(ex, "Bedrock Converse was cut");
+            return Result.Failure<CompletionResponse>(cut);
         }
     }
 
@@ -148,11 +154,23 @@ internal sealed class BedrockAIProvider : IAIProvider
             yield break;
         }
 
-        await foreach (var chunk in EnumerateStreamAsync(openResult.Value, modelId, cancellationToken).ConfigureAwait(false))
+        await foreach (var chunk in EnumerateStreamAsync(openResult.Value, modelId, cancellationToken, _options.Timeout).ConfigureAwait(false))
         {
             yield return chunk;
         }
     }
+
+    /// <summary>A redirect, which is not followed, is an answer like any other to the SDK: an empty one.</summary>
+    private static T NotRedirected<T>(T response)
+        where T : AmazonWebServiceResponse =>
+        (int)response.HttpStatusCode is >= 300 and < 400
+            ? throw new AmazonBedrockRuntimeException(
+                $"Bedrock answered {(int)response.HttpStatusCode}: a redirect is not followed.",
+                Amazon.Runtime.ErrorType.Unknown,
+                "Redirect",
+                response.ResponseMetadata?.RequestId,
+                response.HttpStatusCode)
+            : response;
 
     private async Task<Result<ConverseStreamResponse>> OpenStreamAsync(
         ConverseStreamRequest converseRequest,
@@ -162,9 +180,9 @@ internal sealed class BedrockAIProvider : IAIProvider
         try
         {
             var response = await _client.ConverseStreamAsync(converseRequest, cancellationToken).ConfigureAwait(false);
-            return Result.Success(response);
+            return Result.Success(NotRedirected(response));
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
         }
@@ -172,6 +190,11 @@ internal sealed class BedrockAIProvider : IAIProvider
         {
             _logger.LogWarning(ex, "Bedrock ConverseStream failed at handshake (status {Status})", ex.StatusCode);
             return Result.Failure<ConverseStreamResponse>(BedrockErrorMapping.Map(ex, modelId));
+        }
+        catch (Exception ex) when (BedrockErrorMapping.MapCut(ex, _options.Timeout) is { } cut)
+        {
+            _logger.LogWarning(ex, "Bedrock ConverseStream was cut");
+            return Result.Failure<ConverseStreamResponse>(cut);
         }
     }
 
@@ -209,7 +232,7 @@ internal sealed class BedrockAIProvider : IAIProvider
                 _ => Result.Failure<EmbeddingResponse>(AIErrors.InvalidRequest("Unsupported embedding family.")),
             };
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
         }
@@ -217,6 +240,11 @@ internal sealed class BedrockAIProvider : IAIProvider
         {
             _logger.LogWarning(ex, "Bedrock InvokeModel (embeddings) failed (status {Status})", ex.StatusCode);
             return Result.Failure<EmbeddingResponse>(BedrockErrorMapping.Map(ex, modelId));
+        }
+        catch (Exception ex) when (BedrockErrorMapping.MapCut(ex, _options.Timeout) is { } cut)
+        {
+            _logger.LogWarning(ex, "Bedrock InvokeModel (embeddings) was cut");
+            return Result.Failure<EmbeddingResponse>(cut);
         }
     }
 
@@ -258,7 +286,7 @@ internal sealed class BedrockAIProvider : IAIProvider
             await _client.ConverseAsync(probe, cancellationToken).ConfigureAwait(false);
             return Result.Success();
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
         }
@@ -521,7 +549,8 @@ internal sealed class BedrockAIProvider : IAIProvider
         string requestId,
         string modelId,
         IAsyncEnumerable<IEventStreamEvent> events,
-        [EnumeratorCancellation] CancellationToken cancellationToken)
+        [EnumeratorCancellation] CancellationToken cancellationToken,
+        TimeSpan timeout = default)
     {
         var index = 0;
         UsageStats? aggregatedUsage = null;
@@ -536,13 +565,22 @@ internal sealed class BedrockAIProvider : IAIProvider
             {
                 step = Result.Success(await enumerator.MoveNextAsync().ConfigureAwait(false));
             }
-            catch (OperationCanceledException)
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
                 throw;
+            }
+            catch (Exception) when (finalReason is not null)
+            {
+                // Bedrock said why it stopped: only its usage and its closing are missing, the answer is whole.
+                step = Result.Success(false);
             }
             catch (AmazonBedrockRuntimeException ex)
             {
                 step = Result.Failure<bool>(BedrockErrorMapping.Map(ex, modelId));
+            }
+            catch (Exception ex) when (BedrockErrorMapping.IsSilence(ex))
+            {
+                step = Result.Failure<bool>(AIErrors.Timeout(timeout));
             }
             catch (Exception ex)
             {
@@ -597,7 +635,8 @@ internal sealed class BedrockAIProvider : IAIProvider
     private static async IAsyncEnumerable<Result<CompletionChunk>> EnumerateStreamAsync(
         ConverseStreamResponse response,
         string modelId,
-        [EnumeratorCancellation] CancellationToken cancellationToken)
+        [EnumeratorCancellation] CancellationToken cancellationToken,
+        TimeSpan timeout)
     {
         var requestId = response.ResponseMetadata?.RequestId ?? string.Empty;
         var stream = response.Stream;
@@ -606,7 +645,7 @@ internal sealed class BedrockAIProvider : IAIProvider
             yield break;
         }
 
-        await foreach (var chunk in TranslateEventsAsync(requestId, modelId, stream, cancellationToken).ConfigureAwait(false))
+        await foreach (var chunk in TranslateEventsAsync(requestId, modelId, stream, cancellationToken, timeout).ConfigureAwait(false))
         {
             yield return chunk;
         }
@@ -638,7 +677,7 @@ internal sealed class BedrockAIProvider : IAIProvider
                 Body = body,
             };
 
-            var apiResponse = await _client.InvokeModelAsync(apiRequest, cancellationToken).ConfigureAwait(false);
+            var apiResponse = NotRedirected(await _client.InvokeModelAsync(apiRequest, cancellationToken).ConfigureAwait(false));
             var parsed = JsonSerializer.Deserialize<BedrockEmbeddingPayloads.TitanResponse>(apiResponse.Body, JsonOpts)
                 ?? throw new InvalidOperationException("Titan embedding response was empty.");
 
@@ -681,7 +720,7 @@ internal sealed class BedrockAIProvider : IAIProvider
             Body = body,
         };
 
-        var apiResponse = await _client.InvokeModelAsync(apiRequest, cancellationToken).ConfigureAwait(false);
+        var apiResponse = NotRedirected(await _client.InvokeModelAsync(apiRequest, cancellationToken).ConfigureAwait(false));
         var parsed = JsonSerializer.Deserialize<BedrockEmbeddingPayloads.CohereResponse>(apiResponse.Body, JsonOpts)
             ?? throw new InvalidOperationException("Cohere embedding response was empty.");
 

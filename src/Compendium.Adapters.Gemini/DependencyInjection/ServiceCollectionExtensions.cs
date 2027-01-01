@@ -49,12 +49,9 @@ public static class ServiceCollectionExtensions
 
     private static IServiceCollection AddCompendiumGeminiCore(this IServiceCollection services)
     {
-        services.AddHttpClient<GeminiHttpClient>((sp, client) =>
-        {
-            var options = sp.GetRequiredService<IOptions<GeminiOptions>>().Value;
-            client.Timeout = TimeSpan.FromSeconds(options.TimeoutSeconds);
-        })
-        .AddStandardResilienceHandler();
+        services.AddHttpClient<GeminiHttpClient>()
+            .RefuseRedirects()
+            .AddProviderResilience(sp => sp.GetRequiredService<IOptions<GeminiOptions>>().Value.TimeoutSeconds);
 
         services.AddSingleton<GeminiAIProvider>();
         services.AddSingleton<IAIProvider>(sp => sp.GetRequiredService<GeminiAIProvider>());

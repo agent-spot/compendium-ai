@@ -91,6 +91,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Compendium.Adapters.ZeroEnt
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Compendium.Adapters.ZeroEntropy.Tests", "tests\Unit\Compendium.Adapters.ZeroEntropy.Tests\Compendium.Adapters.ZeroEntropy.Tests.csproj", "{FD7BBF81-D8D3-4F57-BA9F-C3BBFE56845F}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Compendium.Adapters.RealHandler.Tests", "tests\Unit\Compendium.Adapters.RealHandler.Tests\Compendium.Adapters.RealHandler.Tests.csproj", "{7C3E5A10-4B62-4D0F-9A57-6E1D2F8B9C34}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -260,6 +262,10 @@ Global
 		{FD7BBF81-D8D3-4F57-BA9F-C3BBFE56845F}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{FD7BBF81-D8D3-4F57-BA9F-C3BBFE56845F}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{FD7BBF81-D8D3-4F57-BA9F-C3BBFE56845F}.Release|Any CPU.Build.0 = Release|Any CPU
+		{7C3E5A10-4B62-4D0F-9A57-6E1D2F8B9C34}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{7C3E5A10-4B62-4D0F-9A57-6E1D2F8B9C34}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{7C3E5A10-4B62-4D0F-9A57-6E1D2F8B9C34}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{7C3E5A10-4B62-4D0F-9A57-6E1D2F8B9C34}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{62070182-F02C-4AC4-9729-3CD517145408} = {D5280E11-41BB-435D-993D-B61E46B61922}
@@ -304,5 +310,6 @@ Global
 		{0DF53E76-73AE-4677-BEBA-2122784F723A} = {F3DEE256-1951-47C9-9528-D446CA56F260}
 		{214ADD6A-DA0C-4FB0-9B4E-5448E7237F8B} = {D5280E11-41BB-435D-993D-B61E46B61922}
 		{FD7BBF81-D8D3-4F57-BA9F-C3BBFE56845F} = {F3DEE256-1951-47C9-9528-D446CA56F260}
+		{7C3E5A10-4B62-4D0F-9A57-6E1D2F8B9C34} = {F3DEE256-1951-47C9-9528-D446CA56F260}
 	EndGlobalSection
 EndGlobal

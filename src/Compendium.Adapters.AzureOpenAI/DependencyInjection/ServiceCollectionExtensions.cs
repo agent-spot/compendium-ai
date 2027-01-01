@@ -60,7 +60,6 @@ public static class ServiceCollectionExtensions
         var builder = services.AddHttpClient<AzureOpenAIHttpClient>((sp, client) =>
         {
             var options = sp.GetRequiredService<IOptions<AzureOpenAIOptions>>().Value;
-            client.Timeout = TimeSpan.FromSeconds(options.TimeoutSeconds);
             if (!string.IsNullOrWhiteSpace(options.Endpoint))
             {
                 client.BaseAddress = new Uri(options.Endpoint.TrimEnd('/') + "/");
@@ -79,7 +78,9 @@ public static class ServiceCollectionExtensions
             return new PassthroughHandler();
         });
 
-        builder.AddStandardResilienceHandler();
+        builder
+            .RefuseRedirects()
+            .AddProviderResilience(sp => sp.GetRequiredService<IOptions<AzureOpenAIOptions>>().Value.TimeoutSeconds);
 
         services.AddSingleton<AzureOpenAIProvider>();
         services.AddSingleton<IAIProvider>(sp => sp.GetRequiredService<AzureOpenAIProvider>());

@@ -77,12 +77,12 @@ Configure via `IConfiguration` (binds the `DeepSeek` section) or an `Action<Deep
 | `DefaultTemperature`         | `0.7`                            | Default sampling temperature.                                                                         |
 | `DefaultMaxTokens`           | `4096`                           | Applied when the request omits `MaxTokens`.                                                           |
 | `TimeoutSeconds`             | `180`                            | DeepSeek reasoner traces can run for minutes — keep generous.                                         |
-| `RetryAttempts`              | `3`                              | Forwarded into the standard `Microsoft.Extensions.Http.Resilience` pipeline.                          |
+| `RetryAttempts`              | `3`                              | Not read: a completion is never sent again. |
 | `InlineReasoningInContent`   | `false`                          | When `true`, prepend `<think>…</think>` to `Content` for reasoner responses.                          |
 | `EnableLogging`              | `false`                          | Verbose request/response logging at `Debug` level. Off by default — request bodies can carry secrets. |
 
-The `Microsoft.Extensions.Http.Resilience` standard pipeline is wired with relaxed timeouts
-(attempt: 180 s, total: 600 s) so reasoner traces aren't cut off mid-thought.
+The `Microsoft.Extensions.Http.Resilience` standard pipeline is wired so that `TimeoutSeconds` is what ends a call, to the
+last byte of an answer read whole (a stream has it until it begins), and a completion is never sent again.
 
 ## Model selection — `deepseek-chat` vs `deepseek-reasoner`
 
@@ -176,8 +176,8 @@ production:
 - [ ] Override `TimeoutSeconds` for tight SLOs; default `180s` is sized for `deepseek-reasoner`.
 - [ ] Wire an integration test gated on `DEEPSEEK_API_KEY` so a future model rename trips CI.
 - [ ] Review data-residency before sending EU personal data.
-- [ ] Monitor `Result.Error.Code = "AI.RateLimitExceeded"` and back off accordingly — the standard
-      resilience pipeline retries on 5xx but does not on 429 by default.
+- [ ] Monitor `Result.Error.Code = "AI.RateLimitExceeded"` and back off accordingly — a completion is never sent
+      again, on a 429 or a 5xx.
 
 ## Versioning
 

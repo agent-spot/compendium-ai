@@ -7,6 +7,7 @@
 
 using System.Net;
 using Amazon.BedrockRuntime;
+using Amazon.Runtime;
 
 namespace Compendium.Adapters.Bedrock.Services;
 
@@ -49,5 +50,31 @@ internal static class BedrockErrorMapping
             HttpStatusCode.ServiceUnavailable => AIErrors.ProviderUnavailable("bedrock"),
             _ => AIErrors.ProviderError(ex.Message, ex.ErrorCode),
         };
+    }
+
+    /// <summary>
+    /// What an answer that never came whole is: the provider fell silent, or the connection was cut. The SDK throws it as it
+    /// comes from the HTTP client, or within an exception of its own.
+    /// </summary>
+    /// <returns>The error, or <see langword="null"/> for an exception that says something else.</returns>
+    public static Error? MapCut(Exception ex, TimeSpan timeout) => ex switch
+    {
+        _ when IsSilence(ex) => AIErrors.Timeout(timeout),
+        AmazonClientException or HttpRequestException or IOException => AIErrors.ProviderError(ex.Message),
+        _ => null,
+    };
+
+    /// <summary>Whether <paramref name="ex"/> comes from a provider that wrote nothing in time; never the caller's own cancellation.</summary>
+    public static bool IsSilence(Exception ex)
+    {
+        for (var cause = ex; cause is not null; cause = cause.InnerException)
+        {
+            if (cause is TimeoutException or OperationCanceledException)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

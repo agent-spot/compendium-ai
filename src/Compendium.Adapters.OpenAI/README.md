@@ -52,7 +52,7 @@ services.AddCompendiumOpenAI(builder.Configuration);
 }
 ```
 
-The standard resilience pipeline (`AddStandardResilienceHandler`) is applied automatically; tune retry/timeout behaviour by configuring `OpenAIOptions.TimeoutSeconds` and `RetryAttempts`.
+The standard resilience pipeline is applied automatically. `OpenAIOptions.TimeoutSeconds` ends a call, to the last byte of an answer read whole; a stream has it until it begins. A completion is never sent again, on a 429 or a 503 either: handle `AI.RateLimitExceeded`.
 
 ## Usage
 

@@ -61,6 +61,63 @@ public class CompletionStreamsTests
         chunks.Should().ContainSingle().Which.Value.Should().Be(final);
     }
 
+    [Fact]
+    public async Task EndWithUsageAsync_WhenTheProviderIsCutAfterTheAnswer_KeepsTheAnswer()
+    {
+        var chunks = new List<Result<CompletionChunk>>();
+        await foreach (var chunk in CompletionStreams.EndWithUsageAsync(Cut(Text, Final), (c, _) => Result.Success(c)))
+        {
+            chunks.Add(chunk);
+        }
+
+        chunks.Select(c => c.Value).Should().Equal(Text, Final);
+    }
+
+    [Fact]
+    public async Task EndWithUsageAsync_WhenTheProviderIsCutBeforeTheEnd_LetsTheCutOut()
+    {
+        var read = async () =>
+        {
+            await foreach (var _ in CompletionStreams.EndWithUsageAsync(Cut(Text), (c, _) => Result.Success(c)))
+            {
+            }
+        };
+
+        await read.Should().ThrowAsync<IOException>();
+    }
+
+    [Fact]
+    public async Task EndWithUsageAsync_WhenTheCallerCancelsAfterTheAnswer_Throws()
+    {
+        using var caller = new CancellationTokenSource();
+        var read = async () =>
+        {
+            await foreach (var _ in CompletionStreams.EndWithUsageAsync(
+                Cut(Final),
+                (c, _) =>
+                {
+                    caller.Cancel();
+                    return Result.Success(c);
+                },
+                caller.Token))
+            {
+            }
+        };
+
+        await read.Should().ThrowAsync<IOException>();
+    }
+
+    private static async IAsyncEnumerable<Result<CompletionChunk>> Cut(params CompletionChunk[] chunks)
+    {
+        foreach (var chunk in chunks)
+        {
+            await Task.Yield();
+            yield return Result.Success(chunk);
+        }
+
+        throw new IOException("cut");
+    }
+
     private static async Task<List<Result<CompletionChunk>>> Read(params Result<CompletionChunk>[] source)
     {
         var chunks = new List<Result<CompletionChunk>>();

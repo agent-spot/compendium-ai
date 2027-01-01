@@ -60,7 +60,7 @@ result.Match(
 | `DefaultTemperature` | `0.7` | Used when `request.Temperature` is left at zero. |
 | `DefaultMaxTokens` | `4096` | Applied when `request.MaxTokens` is `null`. |
 | `TimeoutSeconds` | `120` | Per-request HTTP timeout. |
-| `RetryAttempts` | `3` | Forwarded to `Microsoft.Extensions.Http.Resilience`'s standard handler. |
+| `RetryAttempts` | `3` | Not read: a completion is never sent again. |
 | `EnableLogging` | `false` | Logs request/response bodies at `Debug`. Off in production — bodies may contain PII. |
 
 Config-section name: **`Mercury`** (i.e. `appsettings.json` → `{"Mercury": {"ApiKey": "..."}}`).

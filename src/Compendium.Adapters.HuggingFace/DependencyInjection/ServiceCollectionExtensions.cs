@@ -10,7 +10,6 @@ using Compendium.Adapters.HuggingFace.Http;
 using Compendium.Adapters.HuggingFace.Services;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Http.Resilience;
 
 namespace Compendium.Adapters.HuggingFace.DependencyInjection;
 
@@ -100,7 +99,8 @@ public static class ServiceCollectionExtensions
         {
             var options = sp.GetRequiredService<IOptions<TeiRerankerOptions>>().Value;
             client.Timeout = TimeSpan.FromSeconds(Math.Max(1, options.TimeoutSeconds));
-        });
+        })
+        .RefuseRedirects();
 
         services.AddSingleton<TeiReranker>();
         services.AddSingleton<IReranker>(sp => sp.GetRequiredService<TeiReranker>());
@@ -110,12 +110,9 @@ public static class ServiceCollectionExtensions
 
     private static IServiceCollection AddCompendiumHuggingFaceCore(this IServiceCollection services)
     {
-        services.AddHttpClient<HuggingFaceHttpClient>((sp, client) =>
-        {
-            var options = sp.GetRequiredService<IOptions<HuggingFaceOptions>>().Value;
-            client.Timeout = TimeSpan.FromSeconds(options.TimeoutSeconds);
-        })
-        .AddStandardResilienceHandler();
+        services.AddHttpClient<HuggingFaceHttpClient>()
+            .RefuseRedirects()
+            .AddProviderResilience(sp => sp.GetRequiredService<IOptions<HuggingFaceOptions>>().Value.TimeoutSeconds);
 
         services.AddSingleton<HuggingFaceAIProvider>();
         services.AddSingleton<IAIProvider>(sp => sp.GetRequiredService<HuggingFaceAIProvider>());

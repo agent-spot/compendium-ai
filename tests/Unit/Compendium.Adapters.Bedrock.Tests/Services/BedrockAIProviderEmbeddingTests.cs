@@ -185,15 +185,30 @@ public class BedrockAIProviderEmbeddingTests
     }
 
     [Fact]
-    public async Task EmbedAsync_PropagatesCancellation()
+    public async Task EmbedAsync_CancelledByTheCaller_Propagates()
     {
+        using var caller = new CancellationTokenSource();
+        await caller.CancelAsync();
         var client = Substitute.For<IAmazonBedrockRuntime>();
         client.InvokeModelAsync(Arg.Any<InvokeModelRequest>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new OperationCanceledException());
         var sut = BedrockTestFactories.CreateProvider(client);
 
-        await FluentActions.Invoking(() => sut.EmbedAsync(new EmbeddingRequest { Model = null!, Inputs = ["x"] }))
+        await FluentActions.Invoking(() => sut.EmbedAsync(new EmbeddingRequest { Model = null!, Inputs = ["x"] }, caller.Token))
             .Should().ThrowAsync<OperationCanceledException>();
+    }
+
+    [Fact]
+    public async Task EmbedAsync_ThatNeverComes_IsATimeout()
+    {
+        var client = Substitute.For<IAmazonBedrockRuntime>();
+        client.InvokeModelAsync(Arg.Any<InvokeModelRequest>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new TaskCanceledException("timeout", new TimeoutException()));
+        var sut = BedrockTestFactories.CreateProvider(client);
+
+        var result = await sut.EmbedAsync(new EmbeddingRequest { Model = null!, Inputs = ["x"] });
+
+        result.Error.Code.Should().Be("AI.Timeout");
     }
 
     [Fact]

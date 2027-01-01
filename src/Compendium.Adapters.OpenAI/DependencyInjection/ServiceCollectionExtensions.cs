@@ -49,12 +49,9 @@ public static class ServiceCollectionExtensions
 
     private static IServiceCollection AddCompendiumOpenAICore(this IServiceCollection services)
     {
-        services.AddHttpClient<OpenAIHttpClient>((sp, client) =>
-        {
-            var options = sp.GetRequiredService<IOptions<OpenAIOptions>>().Value;
-            client.Timeout = TimeSpan.FromSeconds(options.TimeoutSeconds);
-        })
-        .AddStandardResilienceHandler();
+        services.AddHttpClient<OpenAIHttpClient>()
+            .RefuseRedirects()
+            .AddProviderResilience(sp => sp.GetRequiredService<IOptions<OpenAIOptions>>().Value.TimeoutSeconds);
 
         services.AddSingleton<OpenAIAIProvider>();
         services.AddSingleton<IAIProvider>(sp => sp.GetRequiredService<OpenAIAIProvider>());

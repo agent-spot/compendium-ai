@@ -59,7 +59,8 @@ public static class ServiceCollectionExtensions
         {
             var options = sp.GetRequiredService<IOptions<OllamaOptions>>().Value;
             client.Timeout = TimeSpan.FromSeconds(options.TimeoutSeconds);
-        });
+        })
+        .RefuseRedirects();
         // Local infrastructure rarely benefits from automatic retries — a single failure
         // usually means a hung model or a missing container, not a transient blip. Callers
         // who want retries can wrap the HttpClient themselves.

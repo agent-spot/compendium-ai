@@ -173,6 +173,12 @@ follow the `v*` tags. Earlier versions are described in the generated notes of t
 
 ### Changed
 
+- **A completion is never sent twice.** The standard resilience handler sent a completion again, up to three times, on a
+  429, a 408, a 5xx or a lost connection, and the AWS SDK did the same: each is paid, and may be answered. In every
+  adapter of a model it now goes out once, and the first refusal is the answer (`AI.RateLimitExceeded` for a 429: try
+  again yourself if that is what you want). `BedrockOptions.MaxRetries` is `0` by default instead of `3`, and also
+  bounds the ten retries the SDK made on a connection found closed. Outside Bedrock, a call that only reads (the list of
+  models) is still tried again. `RetryAttempts`, which no adapter read, is now documented so. No request changes. (PFD-12)
 - **Every package now targets `net9.0` and `net10.0`.** .NET 9 (STS) leaves support on 2026-11-10; .NET 10 is the
   LTS consumers are moving to, and `net9.0` stays for the transition only. `global.json` moves to the .NET 10 SDK
   (10.0.100 or any later 10.0 feature band), which builds both targets; the CI and release workflows install the
@@ -192,6 +198,17 @@ follow the `v*` tags. Earlier versions are described in the generated notes of t
 
 ### Fixed
 
+- **No adapter follows a redirect.** A 307 or a 308 sent the whole request, prompt included, to the address the answer
+  named, and with it the keys that travel in a header other than `Authorization`. Every adapter now gives the 3xx back as
+  the provider's error, the rerankers and Bedrock included. (PFD-12)
+- **`TimeoutSeconds` bounds the whole answer.** The standard resilience handler lifts `HttpClient.Timeout`, and its own
+  timeouts end at the headers: a provider silent in the middle of an answer was waited for without end, and in Bedrock the
+  SDK read the body without the caller's cancellation. An answer read whole now has `TimeoutSeconds` (Bedrock: `Timeout`)
+  to its last byte, then `AI.Timeout`. A stream has it until it begins: how long a provider may stay silent between two
+  chunks is still the caller's to bound, with its cancellation token. (PFD-12)
+- A stream that said why it finished is whole, whatever happens next: a provider that goes silent or hangs up instead of
+  sending its usage no longer loses the final chunk (`CompletionStreams.EndWithUsageAsync`, and Bedrock). Its usage is
+  then `null`, unknown. (PFD-12)
 - Compendium.Adapters.Mistral: Mistral Large 4 (`mistral-large-latest`, `mistral-large-4…`) reasons in every turn, at
   `high` when no effort is sent, and its reasoning counts against `max_tokens`; it was read as a plain model. A
   tool-enabled turn then ended on `length` with nothing read (the reasoning took the caller's whole `max_tokens`), or lost

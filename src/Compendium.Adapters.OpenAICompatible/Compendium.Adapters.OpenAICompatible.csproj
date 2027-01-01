@@ -38,4 +38,7 @@
     <ProjectReference Include="..\Compendium.Adapters.ZAi.Glm\Compendium.Adapters.ZAi.Glm.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="../Shared/RedirectRefusal.cs" Link="Shared/RedirectRefusal.cs" />
+  </ItemGroup>
 </Project>
