@@ -166,6 +166,26 @@ public class RealHandlerTests
         provider.Requests.Should().ContainSingle();
     }
 
+    [Theory]
+    [MemberData(nameof(Calls))]
+    public async Task AProviderThatNeverBeginsItsAnswer_IsWaitedForNoLongerThanTheTimeout(string adapter, string call)
+    {
+        await using var provider = LocalProvider.FallsSilentAfter(string.Empty);
+        await using var services = Services(adapter, provider, timeoutSeconds: 1);
+
+        try
+        {
+            (await ErrorOf(services, call).WaitAsync(TooLong))!.Code.Should().Be(call == "rerank" ? "AI.RerankFailed" : "AI.Timeout");
+        }
+        catch (TaskCanceledException)
+        {
+            // As above: the client's own timeout, never the one of the resilience around it.
+            call.Should().Be("stream");
+        }
+
+        provider.Requests.Should().ContainSingle();
+    }
+
     private static string Answer(string status, string headers = "") =>
         $"HTTP/1.1 {status}\r\n{headers}Content-Type: application/json\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{{}}";
 
