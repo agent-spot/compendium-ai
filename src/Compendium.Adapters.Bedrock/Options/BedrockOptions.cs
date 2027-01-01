@@ -113,11 +113,11 @@ public sealed class BedrockOptions
     public TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(120);
 
     /// <summary>
-    /// Maximum number of retry attempts the underlying AWS SDK should perform for
-    /// transient errors. Default : <c>3</c>.
+    /// How many times the underlying AWS SDK may send a request again, on a transient error as on a connection dropped
+    /// before the answer. Default : <c>0</c>, a completion sent again is paid again.
     /// </summary>
     [Range(0, 10)]
-    public int MaxRetries { get; set; } = 3;
+    public int MaxRetries { get; set; }
 
     /// <summary>
     /// Returns <see langword="true"/> when all required values are populated.

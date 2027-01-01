@@ -17,8 +17,8 @@ public static class CompletionStreams
     /// <summary>
     /// The mapped chunks of a stream whose usage comes after its end: with <c>stream_options.include_usage</c>, the
     /// token counts are on one more chunk, after the one that carries the finish reason. The final chunk is held until
-    /// that one is read and goes out with its usage; it goes out without when the stream ends, or fails, before.
-    /// Nothing comes after it, nor after a failure.
+    /// that one is read and goes out with its usage; it goes out without when the stream ends, fails or throws before:
+    /// the answer is whole by then. Nothing comes after it, nor after a failure. The caller's own cancellation is thrown.
     /// </summary>
     /// <param name="source">The provider's chunks.</param>
     /// <param name="map">Maps a chunk and its index in the stream; a failure ends the stream.</param>
@@ -33,8 +33,23 @@ public static class CompletionStreams
         ArgumentNullException.ThrowIfNull(map);
         var index = 0;
         CompletionChunk? final = null;
-        await foreach (var chunk in source.WithCancellation(cancellationToken))
+        await using var chunks = source.GetAsyncEnumerator(cancellationToken);
+        while (true)
         {
+            try
+            {
+                if (!await chunks.MoveNextAsync().ConfigureAwait(false))
+                {
+                    break;
+                }
+            }
+            catch (Exception) when (final is not null && !cancellationToken.IsCancellationRequested)
+            {
+                // A provider that fell silent or hung up instead of sending its usage.
+                break;
+            }
+
+            var chunk = chunks.Current;
             var mapped = chunk.IsFailure ? Result.Failure<CompletionChunk>(chunk.Error) : map(chunk.Value, index++);
             if (final is not null)
             {

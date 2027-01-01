@@ -1,0 +1,48 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <AssemblyName>Compendium.Adapters.RealHandler.Tests</AssemblyName>
+    <RootNamespace>Compendium.Adapters.RealHandler.Tests</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\Compendium.Adapters.Anthropic\Compendium.Adapters.Anthropic.csproj" />
+    <ProjectReference Include="..\..\..\src\Compendium.Adapters.AzureOpenAI\Compendium.Adapters.AzureOpenAI.csproj" />
+    <ProjectReference Include="..\..\..\src\Compendium.Adapters.Bedrock\Compendium.Adapters.Bedrock.csproj" />
+    <ProjectReference Include="..\..\..\src\Compendium.Adapters.Cohere\Compendium.Adapters.Cohere.csproj" />
+    <ProjectReference Include="..\..\..\src\Compendium.Adapters.DeepSeek\Compendium.Adapters.DeepSeek.csproj" />
+    <ProjectReference Include="..\..\..\src\Compendium.Adapters.Gemini\Compendium.Adapters.Gemini.csproj" />
+    <ProjectReference Include="..\..\..\src\Compendium.Adapters.HuggingFace\Compendium.Adapters.HuggingFace.csproj" />
+    <ProjectReference Include="..\..\..\src\Compendium.Adapters.LiteLLM\Compendium.Adapters.LiteLLM.csproj" />
+    <ProjectReference Include="..\..\..\src\Compendium.Adapters.Mercury\Compendium.Adapters.Mercury.csproj" />
+    <ProjectReference Include="..\..\..\src\Compendium.Adapters.Mistral\Compendium.Adapters.Mistral.csproj" />
+    <ProjectReference Include="..\..\..\src\Compendium.Adapters.Ollama\Compendium.Adapters.Ollama.csproj" />
+    <ProjectReference Include="..\..\..\src\Compendium.Adapters.OpenAI\Compendium.Adapters.OpenAI.csproj" />
+    <ProjectReference Include="..\..\..\src\Compendium.Adapters.OpenAICompatible\Compendium.Adapters.OpenAICompatible.csproj" />
+    <ProjectReference Include="..\..\..\src\Compendium.Adapters.OpenRouter\Compendium.Adapters.OpenRouter.csproj" />
+    <ProjectReference Include="..\..\..\src\Compendium.Adapters.ZAi\Compendium.Adapters.ZAi.csproj" />
+    <ProjectReference Include="..\..\..\src\Compendium.Adapters.ZeroEntropy\Compendium.Adapters.ZeroEntropy.csproj" />
+    <Compile Include="..\Compendium.Adapters.OpenAICompatible.Tests\TestSupport\LocalProvider.cs" Link="LocalProvider.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="AwesomeAssertions" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <PackageReference Include="Microsoft.Extensions.Logging" />
+    <PackageReference Include="coverlet.collector">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+</Project>

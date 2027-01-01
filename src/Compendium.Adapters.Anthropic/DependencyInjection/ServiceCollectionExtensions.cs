@@ -10,7 +10,6 @@ using Compendium.Adapters.Anthropic.Http;
 using Compendium.Adapters.Anthropic.Services;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Http.Resilience;
 
 namespace Compendium.Adapters.Anthropic.DependencyInjection;
 
@@ -61,7 +60,6 @@ public static class ServiceCollectionExtensions
         {
             var options = sp.GetRequiredService<IOptions<AnthropicOptions>>().Value;
             client.BaseAddress = new Uri(options.BaseUrl);
-            client.Timeout = TimeSpan.FromSeconds(options.TimeoutSeconds);
             client.DefaultRequestHeaders.Add("x-api-key", options.ApiKey);
             client.DefaultRequestHeaders.Add("anthropic-version", options.AnthropicVersion);
             if (!string.IsNullOrWhiteSpace(options.WorkspaceId))
@@ -69,7 +67,8 @@ public static class ServiceCollectionExtensions
                 client.DefaultRequestHeaders.Add(AnthropicHttpClient.WorkspaceHeader, options.WorkspaceId.Trim());
             }
         })
-        .AddStandardResilienceHandler();
+        .RefuseRedirects()
+            .AddProviderResilience(sp => sp.GetRequiredService<IOptions<AnthropicOptions>>().Value.TimeoutSeconds);
 
         services.AddSingleton<AnthropicAIProvider>();
         services.AddSingleton<IAIProvider>(sp => sp.GetRequiredService<AnthropicAIProvider>());

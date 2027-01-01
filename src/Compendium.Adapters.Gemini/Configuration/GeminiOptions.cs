@@ -64,8 +64,8 @@ public sealed class GeminiOptions
     public int TimeoutSeconds { get; set; } = 120;
 
     /// <summary>
-    /// Gets or sets the number of retry attempts for transient failures.
-    /// Applied via Microsoft.Extensions.Http.Resilience's standard pipeline.
+    /// Not read, as before: nothing tunes the retries. A call that only reads (the list of models) is tried again by the
+    /// standard resilience handler; a completion never is.
     /// </summary>
     public int RetryAttempts { get; set; } = 3;
 

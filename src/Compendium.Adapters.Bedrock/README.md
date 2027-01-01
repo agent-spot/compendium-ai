@@ -89,8 +89,8 @@ require `bedrock:ListFoundationModels` — the model catalog is curated in-packa
 | `DefaultModelId`    | `anthropic.claude-3-5-sonnet-20241022-v2:0`       | Used when `CompletionRequest.Model` is null/blank. |
 | `EmbeddingModelId`  | `amazon.titan-embed-text-v2:0`                   | Auto-detects Titan vs Cohere by id prefix. |
 | `DefaultMaxTokens`  | `4096`                                           | Used when `CompletionRequest.MaxTokens` is null. |
-| `Timeout`           | `120s`                                           | Per-request timeout. |
-| `MaxRetries`        | `3`                                              | AWS SDK retry attempts for transient errors. |
+| `Timeout`           | `120s`                                           | Per-request timeout, to the last byte of an answer read whole; a stream has it until it opens. |
+| `MaxRetries`        | `0`                                              | Times the AWS SDK sends a request again. A completion sent again is paid again, and may be answered twice. |
 
 Bind from `IConfiguration` :
 
@@ -161,7 +161,7 @@ confirm model availability with `aws bedrock list-foundation-models`.
 - [ ] **Region pinning** — set `Region` explicitly; do not rely on the AWS SDK's
       `AWS_REGION` env var alone in multi-region deployments.
 - [ ] **Scope IAM resources** to specific model ARNs.
-- [ ] **Set `MaxRetries`** in line with your latency SLO — Bedrock returns 429 under load.
+- [ ] **Handle 429** (`AI.RateLimitExceeded`): Bedrock returns it under load, and nothing is sent again unless `MaxRetries` is set.
 - [ ] **Log via `ILogger<BedrockAIProvider>`** — turn it on for failed-request diagnostics.
 - [ ] **Hook a health check** — `HealthCheckAsync()` sends a 1-token probe.
 - [ ] **Cap `DefaultMaxTokens`** to avoid runaway costs from misbehaving callers.

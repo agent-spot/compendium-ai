@@ -142,20 +142,6 @@ public class BedrockAIProviderStreamingTests
         chunks[0].Error.Code.Should().Be("AI.StreamInterrupted");
     }
 
-    [Fact]
-    public async Task Translate_OperationCanceledPropagates()
-    {
-        // Arrange
-        var ex = new OperationCanceledException();
-
-        // Act
-        var act = async () => await Collect(BedrockAIProvider.TranslateEventsAsync(
-            "rid", "m", BedrockTestFactories.ThrowingEvents(ex), CancellationToken.None));
-
-        // Assert
-        await act.Should().ThrowAsync<OperationCanceledException>();
-    }
-
     // ---------- StreamCompleteAsync handshake-failure path ----------
 
     [Fact]
@@ -194,20 +180,31 @@ public class BedrockAIProviderStreamingTests
     }
 
     [Fact]
-    public async Task StreamCompleteAsync_HandshakeCancellation_Propagates()
+    public async Task StreamCompleteAsync_HandshakeCancelledByTheCaller_Propagates()
     {
+        using var caller = new CancellationTokenSource();
+        await caller.CancelAsync();
         var client = Substitute.For<IAmazonBedrockRuntime>();
         client.ConverseStreamAsync(Arg.Any<ConverseStreamRequest>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new OperationCanceledException());
         var sut = BedrockTestFactories.CreateProvider(client);
 
-        var act = async () =>
-        {
-            await foreach (var _ in sut.StreamCompleteAsync(BedrockTestFactories.SimpleCompletionRequest()))
-            {
-            }
-        };
+        var act = () => Collect(sut.StreamCompleteAsync(BedrockTestFactories.SimpleCompletionRequest(), caller.Token));
+
         await act.Should().ThrowAsync<OperationCanceledException>();
+    }
+
+    [Fact]
+    public async Task StreamCompleteAsync_HandshakeThatNeverComes_YieldsATimeout()
+    {
+        var client = Substitute.For<IAmazonBedrockRuntime>();
+        client.ConverseStreamAsync(Arg.Any<ConverseStreamRequest>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new TaskCanceledException("timeout", new TimeoutException()));
+        var sut = BedrockTestFactories.CreateProvider(client);
+
+        var chunks = await Collect(sut.StreamCompleteAsync(BedrockTestFactories.SimpleCompletionRequest()));
+
+        chunks.Should().ContainSingle().Which.Error.Code.Should().Be("AI.Timeout");
     }
 
     [Fact]
@@ -248,7 +245,65 @@ public class BedrockAIProviderStreamingTests
         req.Messages.Should().ContainSingle();
     }
 
+    // ---------- an answer that never closes ----------
+
+    [Fact]
+    public async Task Translate_SilentBeforeTheReason_YieldsATimeoutAndStops()
+    {
+        var chunks = await Collect(BedrockAIProvider.TranslateEventsAsync(
+            "rid", "model", Cut(new IOException("read", new TimeoutException()), DeltaEvent("ok")), CancellationToken.None, TimeSpan.FromSeconds(7)));
+
+        chunks.Should().HaveCount(2);
+        chunks[0].Value.ContentDelta.Should().Be("ok");
+        chunks[1].Error.Should().Be(AIErrors.Timeout(TimeSpan.FromSeconds(7)));
+    }
+
+    [Theory]
+    [MemberData(nameof(Cuts))]
+    public async Task Translate_CutOnceTheReasonIsSaid_IsWhole(Exception cut)
+    {
+        var chunks = await Collect(BedrockAIProvider.TranslateEventsAsync(
+            "rid", "model", Cut(cut, DeltaEvent("ok"), new MessageStopEvent { StopReason = StopReason.Max_tokens }), CancellationToken.None));
+
+        chunks.Should().HaveCount(2).And.OnlyContain(c => c.IsSuccess);
+        chunks[1].Value.IsFinal.Should().BeTrue();
+        chunks[1].Value.FinishReason.Should().Be(FinishReason.Length);
+        chunks[1].Value.Usage.Should().BeNull();
+    }
+
+    public static TheoryData<Exception> Cuts() =>
+    [
+        new TimeoutException(),
+        new TaskCanceledException(),
+        new IOException("reset"),
+        BedrockTestFactories.BedrockException(System.Net.HttpStatusCode.ServiceUnavailable),
+    ];
+
+    [Fact]
+    public async Task Translate_CancelledByTheCaller_Throws_EvenOnceTheReasonIsSaid()
+    {
+        using var caller = new CancellationTokenSource();
+        await caller.CancelAsync();
+
+        var read = () => Collect(BedrockAIProvider.TranslateEventsAsync(
+            "rid", "model", Cut(new OperationCanceledException(caller.Token), new MessageStopEvent { StopReason = StopReason.End_turn }), caller.Token));
+
+        await read.Should().ThrowAsync<OperationCanceledException>();
+    }
+
     // ---------- helpers ----------
+
+    /// <summary>These events, then <paramref name="cut"/>.</summary>
+    private static async IAsyncEnumerable<IEventStreamEvent> Cut(Exception cut, params IEventStreamEvent[] events)
+    {
+        foreach (var e in events)
+        {
+            await Task.Yield();
+            yield return e;
+        }
+
+        throw cut;
+    }
 
     private static ContentBlockDeltaEvent DeltaEvent(string text) => new()
     {

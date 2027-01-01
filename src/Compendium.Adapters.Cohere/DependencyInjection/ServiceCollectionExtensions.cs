@@ -64,7 +64,8 @@ public static class ServiceCollectionExtensions
         {
             var options = sp.GetRequiredService<IOptions<CohereRerankerOptions>>().Value;
             client.Timeout = TimeSpan.FromSeconds(Math.Max(1, options.TimeoutSeconds));
-        });
+        })
+        .RefuseRedirects();
 
         services.AddSingleton<CohereReranker>();
         services.AddSingleton<IReranker>(sp => sp.GetRequiredService<CohereReranker>());

@@ -50,4 +50,27 @@ public class BedrockErrorMappingTests
 
         error.Message.Should().Contain("anthropic.claude-3-haiku-20240307-v1:0");
     }
+
+    [Fact]
+    public void MapCut_ASilence_IsATimeout_WhateverWrapsIt()
+    {
+        var timeout = TimeSpan.FromSeconds(7);
+        var expected = AIErrors.Timeout(timeout);
+
+        BedrockErrorMapping.MapCut(new TaskCanceledException(), timeout).Should().Be(expected);
+        BedrockErrorMapping.MapCut(new Amazon.Runtime.AmazonClientException("sdk", new IOException("read", new TimeoutException())), timeout).Should().Be(expected);
+    }
+
+    [Fact]
+    public void MapCut_AConnectionCut_IsAProviderError()
+    {
+        foreach (var cut in new Exception[] { new Amazon.Runtime.AmazonClientException("cut"), new HttpRequestException("cut"), new IOException("cut") })
+        {
+            BedrockErrorMapping.MapCut(cut, TimeSpan.FromSeconds(7)).Should().Be(AIErrors.ProviderError("cut"));
+        }
+    }
+
+    [Fact]
+    public void MapCut_AnythingElse_IsNotItsOwn() =>
+        BedrockErrorMapping.MapCut(new InvalidOperationException("bug"), TimeSpan.FromSeconds(7)).Should().BeNull();
 }

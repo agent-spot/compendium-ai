@@ -64,7 +64,7 @@ services.AddCompendiumHuggingFace(opt =>
 | `DefaultEmbeddingModel` | — | `sentence-transformers/all-MiniLM-L6-v2` | Same caveat |
 | `DefaultMaxTokens` | — | `1024` | Floor for chat completions |
 | `TimeoutSeconds` | — | `120` | Per-request HTTP timeout |
-| `RetryAttempts` | — | `3` | Applied by `Microsoft.Extensions.Http.Resilience` |
+| `RetryAttempts` | — | `3` | Not read: a completion is never sent again. |
 | `EnableLogging` | — | `false` | Logs request/response bodies at `Debug` |
 
 Bind from configuration with `services.AddCompendiumHuggingFace(configuration)` (binds section `HuggingFace`).

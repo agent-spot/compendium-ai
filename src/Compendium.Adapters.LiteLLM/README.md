@@ -117,7 +117,7 @@ See [`samples/01-multi-provider-routing`](samples/01-multi-provider-routing) for
 | `DefaultEmbeddingModel` | `openai/text-embedding-3-small` | Same convention for embeddings. |
 | `DefaultMaxTokens` | `4096` | Applied when the request omits `MaxTokens`. |
 | `TimeoutSeconds` | `120` | Per-request HTTP timeout. |
-| `RetryAttempts` | `3` | Used by the standard resilience handler. |
+| `RetryAttempts` | `3` | Not read: a completion is never sent again. |
 | `EnableLogging` | `false` | Emits raw request/response JSON at debug level (do NOT enable in prod). |
 | `UseStructuredOutputsByDefault` | `false` | Forces `response_format = {"type":"json_object"}` on every call. |
 | `MaxEmbeddingsBatchSize` | `2048` | Inputs are chunked into batches no larger than this. |

@@ -49,20 +49,9 @@ public static class ServiceCollectionExtensions
 
     private static IServiceCollection AddCompendiumZAiCore(this IServiceCollection services)
     {
-        services.AddHttpClient<ZAiHttpClient>((sp, client) =>
-        {
-            var options = sp.GetRequiredService<IOptions<ZAiOptions>>().Value;
-            client.Timeout = TimeSpan.FromSeconds(options.TimeoutSeconds);
-        })
-        .AddStandardResilienceHandler(o =>
-        {
-            // GLM reasons before it answers (5.3 always, at max effort by default): stretch the per-attempt and total
-            // timeouts so a long reasoning is not cancelled. The circuit breaker's window must be at least twice the
-            // attempt timeout.
-            o.AttemptTimeout.Timeout = TimeSpan.FromSeconds(300);
-            o.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(900);
-            o.CircuitBreaker.SamplingDuration = TimeSpan.FromSeconds(600);
-        });
+        services.AddHttpClient<ZAiHttpClient>()
+            .RefuseRedirects()
+            .AddProviderResilience(sp => sp.GetRequiredService<IOptions<ZAiOptions>>().Value.TimeoutSeconds);
 
         services.AddSingleton<ZAiAIProvider>();
         services.AddSingleton<IAIProvider>(sp => sp.GetRequiredService<ZAiAIProvider>());

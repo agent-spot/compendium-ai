@@ -35,4 +35,7 @@
     <ProjectReference Include="..\Compendium.Abstractions.AI\Compendium.Abstractions.AI.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="../Shared/RedirectRefusal.cs" Link="Shared/RedirectRefusal.cs" />
+  </ItemGroup>
 </Project>

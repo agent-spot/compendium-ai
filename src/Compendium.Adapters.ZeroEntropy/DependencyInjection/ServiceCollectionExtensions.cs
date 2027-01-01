@@ -64,7 +64,8 @@ public static class ServiceCollectionExtensions
         {
             var options = sp.GetRequiredService<IOptions<ZeroEntropyRerankerOptions>>().Value;
             client.Timeout = TimeSpan.FromSeconds(Math.Max(1, options.TimeoutSeconds));
-        });
+        })
+        .RefuseRedirects();
 
         services.AddSingleton<ZeroEntropyReranker>();
         services.AddSingleton<IReranker>(sp => sp.GetRequiredService<ZeroEntropyReranker>());
